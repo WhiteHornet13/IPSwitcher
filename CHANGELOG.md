@@ -16,17 +16,22 @@
    
     
    
-   ## [1.3.7] — 2026-12-19
+## [1.3.7] — 2026-12-20
 
-### Cambiado
-- `get_current_ip()`: el `except Exception: pass` se sustituye por un registro
-  en `logger.debug`, de modo que los fallos al consultar la IP ya no se
-  ocultan. Con `--verbose` se muestra además el valor devuelto.
+### Corregido
+- `get_current_ip()` en Windows: no se mostraba la IP de adaptadores cuyo
+  nombre contiene corchetes (por ejemplo `LAN [X1 P1]`). El cmdlet
+  `Get-NetIPAddress -InterfaceAlias` interpreta el valor como wildcard, de
+  modo que `[` y `]` se trataban como una clase de caracteres y el filtro no
+  coincidía con ningún adaptador. Ahora se obtienen las direcciones IPv4 y se
+  filtran con `Where-Object { $_.InterfaceAlias -eq '<nombre>' }`, que compara
+  el texto de forma literal. Sigue descartándose la dirección APIPA
+  (`169.254.*`). Los adaptadores sin corchetes (Wi-Fi, `Ethernet 4`) no se ven
+  afectados.
 
 ### Añadido
-- `_update_current_ip()` en la GUI: aviso en el panel LOG cuando no se detecta
-  IP en el adaptador seleccionado (diagnóstico del error de IP actual en
-  adaptadores ethernet).  
+- Mensaje de aviso en el log de la GUI cuando no se detecta IP en el
+  adaptador seleccionado (`Sin IP detectada en '<adaptador>'`).
    
     
    
