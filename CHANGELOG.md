@@ -16,7 +16,17 @@
    
     
    
-     
+   ## [1.3.7] — 2026-12-19
+
+### Cambiado
+- `get_current_ip()`: el `except Exception: pass` se sustituye por un registro
+  en `logger.debug`, de modo que los fallos al consultar la IP ya no se
+  ocultan. Con `--verbose` se muestra además el valor devuelto.
+
+### Añadido
+- `_update_current_ip()` en la GUI: aviso en el panel LOG cuando no se detecta
+  IP en el adaptador seleccionado (diagnóstico del error de IP actual en
+  adaptadores ethernet).  
    
     
    

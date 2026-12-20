@@ -348,8 +348,12 @@ class IPSwitcherGUI:
         """
         ip = get_current_ip(adapter)
         self._lbl_current_ip.configure(
-            text="IP Actual: {}".format(ip) if ip else "IP Actual: \u2014"
+            text="IP Actual: {}".format(ip) if ip else "IP Actual: \u2014"    
         )
+                # >>> TEMPORAL-DEBUG (borrar este bloque entero al corregir get_current_ip) >>>
+        if not ip:
+            self._log("warning", "Sin IP detectada en '{}'.".format(adapter))
+        # <<< TEMPORAL-DEBUG <<<
 
     def _on_adapter_change(self, _event=None) -> None:
         """Actualiza la IP actual en pantalla al cambiar el adaptador."""

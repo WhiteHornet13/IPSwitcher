@@ -255,8 +255,12 @@ def get_current_ip(adapter: str) -> str:
             lines = [l.strip() for l in result.stdout.splitlines() if l.strip()]
             if lines:
                 ip = lines[0]
-    except Exception:
-                pass
+    
+    except Exception as exc:
+        logger.debug("get_current_ip(%s) fallo: %s", adapter, exc)
+
+    logger.debug("get_current_ip(%s) -> %r", adapter, ip)
+    return ip
 
     return ip
 
