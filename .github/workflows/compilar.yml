@@ -26,7 +26,7 @@ name: Compilar IPSwitcher
 on:
   push:
     ##branches: [main, master]
-    branches: [main, master, dev/1.3.7]
+    branches: [main, master]
     tags:
       - "v*"
   pull_request:
