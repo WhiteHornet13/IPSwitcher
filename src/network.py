@@ -241,11 +241,17 @@ def get_current_ip(adapter: str) -> str:
                     break
 
         elif _OS == "Windows":
+            # No se usa -InterfaceAlias porque trata el valor como wildcard:
+            # nombres como "LAN [X1 P1]" no coinciden ([ ] son una clase de
+            # caracteres). Se filtra con -eq, que compara el texto literal
+            # (sin distinguir mayusculas). Las llaves van duplicadas porque
+            # el script pasa por str.format().
             script = (
                 "Get-NetIPAddress"
-                " -InterfaceAlias '{name}'"
                 " -AddressFamily IPv4"
                 " -ErrorAction SilentlyContinue"
+                " | Where-Object {{ $_.InterfaceAlias -eq '{name}'"
+                " -and $_.IPAddress -notlike '169.254.*' }}"
                 " | Select-Object -ExpandProperty IPAddress"
             ).format(name=adapter.replace("'", "''"))
             result = subprocess.run(
