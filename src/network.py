@@ -361,7 +361,6 @@ def set_dhcp(adapter: str) -> None:
             )
 
     elif _OS == "Windows":
-            elif _OS == "Windows":
         _set_dhcp_windows(adapter)
 
     else:
@@ -425,7 +424,7 @@ def _set_dhcp_nmcli(adapter: str) -> None:
     )
     _run(["nmcli", "con", "up", connection_name, "ifname", adapter])
 
-    
+
 def _set_dhcp_windows(adapter: str) -> None:
     """
     Activa DHCP en un adaptador Windows de forma robusta.

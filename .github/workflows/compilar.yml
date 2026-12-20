@@ -26,7 +26,7 @@ name: Compilar IPSwitcher
 on:
   push:
     ##branches: [main, master]
-    branches: [main, master, dev/1.3.7]
+    branches: [main, master]
     tags:
       - "v*"
   pull_request:
@@ -39,7 +39,7 @@ concurrency:
 
 env:
   APP_NAME:    "IPSwitcher"
-  APP_VERSION: "1.3.7"
+  APP_VERSION: "1.3.8"
   PYTHON_VER:  "3.12"
 
 # =============================================================================
@@ -71,6 +71,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install pyinstaller
+
+      - name: Verificar sintaxis de src/
+        run: python -m compileall -q src
 
       # -----------------------------------------------------------------------
       # PyInstaller compila el paquete src/ completo.
@@ -194,6 +197,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyinstaller
         shell: pwsh
+
+      - name: Verificar sintaxis de src/        
+        run: python -m compileall -q src         
+        shell: pwsh 
 
       # -----------------------------------------------------------------------
       # En Windows el separador de --add-data es ";" en lugar de ":"
