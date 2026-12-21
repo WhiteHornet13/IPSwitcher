@@ -361,18 +361,7 @@ def set_dhcp(adapter: str) -> None:
             )
 
     elif _OS == "Windows":
-        _run([
-            "netsh", "interface", "ip", "set", "address",
-            "name={}".format(adapter), "source=dhcp",
-        ])
-        # Liberar tambien el DNS estatico si estuviera configurado
-        subprocess.run(
-            [
-                "netsh", "interface", "ip", "set", "dns",
-                "name={}".format(adapter), "source=dhcp",
-            ],
-            capture_output=True, **_POPEN_FLAGS,
-        )
+        _set_dhcp_windows(adapter)
 
     else:
         raise RuntimeError("Sistema operativo no soportado: {}".format(_OS))
@@ -434,6 +423,74 @@ def _set_dhcp_nmcli(adapter: str) -> None:
         capture_output=True, **_POPEN_FLAGS,
     )
     _run(["nmcli", "con", "up", connection_name, "ifname", adapter])
+
+
+def _set_dhcp_windows(adapter: str) -> None:
+    """
+    Activa DHCP en un adaptador Windows de forma robusta.
+
+    ``netsh ... source=dhcp`` falla con "DHCP ya esta habilitado" cuando el
+    flag DHCP de la interfaz esta desincronizado respecto a la configuracion
+    real (adaptador pasado a manual desde el panel de red). Equivale al
+    boton "Aceptar" del dialogo de propiedades IPv4: reescribe la
+    configuracion completa de la interfaz.
+
+    Pasos (PowerShell):
+    1. Localiza la interfaz por ``ifIndex`` (comparacion literal con -eq;
+       ``-Name``/``-InterfaceAlias`` interpretan ``[ ]`` como wildcard).
+    2. Fuerza ``-Dhcp Enabled`` en la interfaz IPv4.
+    3. Elimina gateway por defecto e IPs de origen ``Manual``.
+    4. Restablece los servidores DNS a automaticos.
+    5. Renueva la concesion con ``ipconfig /renew``.
+
+    Parameters
+    ----------
+    adapter : str
+        Nombre del adaptador (``NetConnectionID``).
+
+    Raises
+    ------
+    RuntimeError
+        Si PowerShell falla o se agota el tiempo de espera.
+    """
+    # Se usa un marcador en lugar de str.format() para no duplicar llaves
+    script = (
+        "$ErrorActionPreference = 'Stop';"
+        "$idx = (Get-NetAdapter | Where-Object { $_.Name -eq '__NAME__' })"
+        ".ifIndex;"
+        "if (-not $idx) { throw 'Adaptador no encontrado: __NAME__' };"
+        "Set-NetIPInterface -InterfaceIndex $idx -AddressFamily IPv4"
+        " -Dhcp Enabled;"
+        "Get-NetRoute -InterfaceIndex $idx -AddressFamily IPv4"
+        " -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue"
+        " | Remove-NetRoute -Confirm:$false -ErrorAction SilentlyContinue;"
+        "Get-NetIPAddress -InterfaceIndex $idx -AddressFamily IPv4"
+        " -ErrorAction SilentlyContinue"
+        " | Where-Object { $_.PrefixOrigin -eq 'Manual' }"
+        " | Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue;"
+        "Set-DnsClientServerAddress -InterfaceIndex $idx"
+        " -ResetServerAddresses;"
+    ).replace("__NAME__", adapter.replace("'", "''"))
+
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script],
+            capture_output=True, text=True, timeout=30, **_POPEN_FLAGS,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(proc.stderr.strip() or proc.stdout.strip())
+
+        # Renovar la concesion; un fallo aqui no es critico (el adaptador ya
+        # esta en DHCP y obtendra IP por si solo), por eso se ignora.
+        subprocess.run(
+            ["ipconfig", "/renew", adapter],
+            capture_output=True, timeout=45, **_POPEN_FLAGS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Tiempo de espera agotado: {}".format(exc))
+    except FileNotFoundError as exc:
+        raise RuntimeError("PowerShell no disponible: {}".format(exc))
+
 
 # ===========================================================================
 # Helpers privados

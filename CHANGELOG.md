@@ -1,18 +1,18 @@
 **Changelog — IPSwitcher**  
-   
-    
-   
-     
-   
-    
-   
-       
-   
-     
-   
-    
-   
-         Todos los cambios notables de este proyecto se documentan en este archivo. Formato basado en [Keep a Changelog. Versionado siguiendo ](https://keepachangelog.com/es/1.0.0/ "https://keepachangelog.com/es/1.0.0/")[SemVer.  
+
+
+## [1.3.8] — 2026-12-22
+
+### Corregido
+- Windows: los botones "DHCP adaptador" y "DHCP todos" no tenían efecto
+  después de volver a poner un adaptador en manual, porque `netsh` respondía
+  que DHCP ya estaba habilitado. La nueva función `_set_dhcp_windows()` usa
+  PowerShell para forzar DHCP, eliminar IP, puerta de enlace y DNS manuales
+  y renovar la concesión. Requiere Windows 8 o superior.
+
+### Cambiado
+- CI: nuevo paso que verifica la sintaxis de `src/` antes de compilar, para
+  no generar ejecutables que fallen con `No module named 'src.network'`.
    
     
    
