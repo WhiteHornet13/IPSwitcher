@@ -25,7 +25,7 @@ set -euo pipefail
 # Variables de configuracion
 # ---------------------------------------------------------------------------
 APP_NAME="IPSwitcher"
-APP_VERSION="1.3.7"
+APP_VERSION="1.3.8"
 APP_LOWER="ipswitcher"
 ARCH="amd64"
 MAINTAINER="IPSwitcher Project <ipswitcher@example.com>"
