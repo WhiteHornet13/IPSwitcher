@@ -1,5 +1,14 @@
 **Changelog — IPSwitcher**  
 
+## [1.3.9] — 2026-12-22
+
+### Corregido
+- Windows: al aplicar una IP ya asignada a otro adaptador, `netsh` fallaba con
+  "El objeto ya existe" y el adaptador quedaba en modo manual. Ahora se
+  comprueba antes; si la IP está en uso se avisa en el log y no se modifica
+  la configuración.
+
+
 
 ## [1.3.8] — 2026-12-22
 
