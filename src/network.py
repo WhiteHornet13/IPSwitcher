@@ -566,6 +566,73 @@ def _find_adapter_with_ip(ip: str) -> Optional[str]:
     return None
 
 
+def _find_adapter_with_ip_windows(ip: str, exclude: str) -> Optional[str]:
+    """
+    Busca en Windows otro adaptador que ya tenga asignada una direccion IP.
+
+    Consulta dos fuentes:
+
+    1. Las direcciones activas (``Get-NetIPAddress``).
+    2. La configuracion estatica del registro, para cubrir adaptadores sin
+       cable o deshabilitados cuya IP puede no figurar como activa.
+
+    Parameters
+    ----------
+    ip : str
+        Direccion IPv4 a buscar (sin mascara).
+    exclude : str
+        Adaptador destino. Se ignora: reaplicarle su propia IP es valido.
+
+    Returns
+    -------
+    str or None
+        Nombre del adaptador que ya tiene la IP, o ``None`` si esta libre.
+
+    Raises
+    ------
+    RuntimeError
+        Si no se puede hacer la comprobacion. Ante la duda no se modifica
+        el adaptador.
+    """
+    # Marcadores en lugar de str.format() para no duplicar las llaves
+    script = r"""
+$ErrorActionPreference = 'Stop'
+$ip = '__IP__'
+$target = '__NAME__'
+$owner = Get-NetIPAddress -AddressFamily IPv4 |
+    Where-Object { $_.IPAddress -eq $ip -and $_.InterfaceAlias -ne $target } |
+    Select-Object -First 1 -ExpandProperty InterfaceAlias
+if (-not $owner) {
+    foreach ($nic in Get-NetAdapter) {
+        if ($nic.Name -eq $target) { continue }
+        $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\' + $nic.InterfaceGuid
+        $cfg = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+        # Con DHCP activo, el valor IPAddress del registro no se usa
+        if ($cfg.EnableDHCP -eq 0 -and @($cfg.IPAddress) -contains $ip) {
+            $owner = $nic.Name
+            break
+        }
+    }
+}
+if ($owner) { Write-Output $owner }
+""".replace("__IP__", ip.replace("'", "''"))
+    script = script.replace("__NAME__", exclude.replace("'", "''"))
+
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script],
+            capture_output=True, text=True, timeout=15, **_POPEN_FLAGS,
+        )
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise RuntimeError("No se pudo comprobar la IP: {}".format(exc))
+
+    if proc.returncode != 0:
+        raise RuntimeError(
+            "No se pudo comprobar la IP: {}".format(proc.stderr.strip())
+        )
+
+    return proc.stdout.strip() or None
+
 def _apply_linux(adapter: str, ip: str, mask: str, gateway: str) -> None:
     """
     Aplica configuracion IP en Linux usando iproute2.
@@ -637,6 +704,13 @@ def _apply_windows(adapter: str, ip: str, mask: str, gateway: str) -> None:
     RuntimeError
         Si el comando netsh falla.
     """
+
+    # Comprobar ANTES de tocar nada: netsh puede dejar el adaptador en
+    # manual y fallar despues con "El objeto ya existe".
+    existing = _find_adapter_with_ip_windows(ip, exclude=adapter)
+    if existing:
+        raise RuntimeError(t("error_ip_in_use", ip, existing))
+
     cmd = [
         "netsh", "interface", "ip", "set", "address",
         "name={}".format(adapter),
