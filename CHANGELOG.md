@@ -1,5 +1,20 @@
 **Changelog — IPSwitcher**  
 
+## [1.4.0] — 2026-12-22
+
+### Añadido
+- Barra de desplazamiento vertical en el LOG de la GUI para consultar los
+  mensajes antiguos.
+
+### Cambiado
+- El LOG solo avanza automáticamente si la vista ya está al final.
+
+### Corregido
+- Los mensajes generados por los hilos de red se escriben ahora desde el
+  hilo principal de Tkinter.
+
+
+
 ## [1.3.9] — 2026-12-22
 
 ### Corregido

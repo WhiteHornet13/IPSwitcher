@@ -255,14 +255,25 @@ class IPSwitcherGUI:
             font=("DejaVu Sans Mono", 8),
         ).pack(anchor="w")
 
+        # La barra se empaqueta ANTES que el Text: asi pack le reserva su
+        # ancho y el Text ocupa solo el espacio restante.
+        log_scroll = ttk.Scrollbar(
+            log_frame,
+            orient="vertical",
+            style="Log.Vertical.TScrollbar",
+        )
+        log_scroll.pack(side="right", fill="y")
+
         self._log_box = tk.Text(
             log_frame,
             bg=c["panel"], fg=c["text"],
             font=("DejaVu Sans Mono", 9),
             relief="flat", height=8, state="disabled",
             bd=0, wrap="word",
+            yscrollcommand=log_scroll.set,   # el Text mueve la barra
         )
-        self._log_box.pack(fill="both", expand=True)
+        self._log_box.pack(side="left", fill="both", expand=True)
+        log_scroll.configure(command=self._log_box.yview)  # la barra mueve el Text
 
         # Tags de color para las entradas del log
         self._log_box.tag_configure("ok",      foreground=c["success"])
@@ -476,11 +487,13 @@ class IPSwitcherGUI:
 
     def _log(self, tag: str, message: str) -> None:
         """
-        Aniade un mensaje al widget de log con el color del tag indicado.
+        Aniade un mensaje al log con el color del tag indicado.
 
-        Esta funcion es segura para llamarla desde hilos secundarios porque
-        solo modifica el widget (que es thread-safe en Tkinter para inserciones
-        simples).
+        El log solo avanza automaticamente si el usuario ya estaba al final;
+        si ha subido a revisar mensajes antiguos, se respeta su posicion.
+
+        Puede llamarse desde hilos secundarios: Tkinter no es seguro entre
+        hilos, por lo que la escritura se delega al hilo principal.
 
         Parameters
         ----------
@@ -489,7 +502,15 @@ class IPSwitcherGUI:
         message : str
             Texto a insertar en el log.
         """
+        if threading.current_thread() is not threading.main_thread():
+            self.root.after(0, self._log, tag, message)
+            return
+
+        # Debe consultarse ANTES de insertar: despues la vista ya no esta al final
+        at_end = self._log_box.yview()[1] >= 0.999
+
         self._log_box.configure(state="normal")
         self._log_box.insert("end", message + "\n", tag)
-        self._log_box.see("end")
+        if at_end:
+            self._log_box.see("end")
         self._log_box.configure(state="disabled")

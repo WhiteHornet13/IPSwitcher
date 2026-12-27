@@ -129,3 +129,22 @@ def configure_styles(root: tk.Tk) -> None:
         background=[("active", c["accent2"]), ("pressed", c["accent2"])],
         foreground=[("active", c["text"]),    ("pressed", c["text"])],
     )
+
+        # ── Barra de desplazamiento del LOG ──────────────────────────────────
+    style.configure(
+        "Log.Vertical.TScrollbar",
+        background=c["border"],
+        troughcolor=c["panel"],
+        bordercolor=c["panel"],
+        darkcolor=c["border"],
+        lightcolor=c["border"],
+        arrowcolor=c["text"],
+        arrowsize=14,
+        gripcount=0,
+    )
+    # "disabled" es el estado cuando todo el texto cabe en pantalla
+    style.map(
+        "Log.Vertical.TScrollbar",
+        background=[("disabled", c["panel"]), ("active", c["accent2"])],
+        arrowcolor=[("disabled", c["text_dim"])],
+    )
