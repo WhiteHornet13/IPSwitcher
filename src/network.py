@@ -21,16 +21,45 @@ import os
 import platform
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Optional
 
-from .constants import APP_NAME, _POPEN_FLAGS
+from .constants import (
+    APP_NAME, APPLY_TIMEOUT_S, DHCP_RENEW_TIMEOUT_S, DHCP_TIMEOUT_S,
+    _POPEN_FLAGS,
+)
 from .i18n import t
 
 logger = logging.getLogger(APP_NAME)
 
 # Sistema operativo detectado una sola vez al importar el modulo
 _OS = platform.system()
+
+class OperationTimeout(RuntimeError):
+    """La operacion de red supero su limite de tiempo.
+
+    Hereda de RuntimeError para que la CLI la capture sin cambios.
+    """
+
+
+class Deadline:
+    """Presupuesto de tiempo compartido por todos los pasos de una operacion."""
+
+    def __init__(self, seconds: float) -> None:
+        self.seconds = seconds
+        self._end = time.monotonic() + seconds
+
+    def error(self, step: str) -> OperationTimeout:
+        return OperationTimeout(
+            "limite de tiempo superado en '{}' (maximo total {} s)".format(
+                step, self.seconds))
+
+    def remaining(self, step: str) -> float:
+        left = self._end - time.monotonic()
+        if left <= 0:
+            raise self.error(step)
+        return left
 
 
 # ===========================================================================
@@ -301,10 +330,12 @@ def apply_profile(adapter: str, profile: dict) -> None:
         t("log_applying", "{}/{}/{}".format(ip, mask, gateway), adapter)
     )
 
+    
+    deadline = Deadline(APPLY_TIMEOUT_S)
     if _OS == "Linux":
-        _apply_linux(adapter, ip, mask, gateway)
+        _apply_linux(adapter, ip, mask, gateway, deadline)
     elif _OS == "Windows":
-        _apply_windows(adapter, ip, mask, gateway)
+        _apply_windows(adapter, ip, mask, gateway, deadline)
     else:
         raise RuntimeError("Sistema operativo no soportado: {}".format(_OS))
 
@@ -338,36 +369,31 @@ def set_dhcp(adapter: str) -> None:
         Si no hay cliente DHCP disponible, el comando falla o el SO no
         esta soportado.
     """
+    
+    deadline = Deadline(DHCP_TIMEOUT_S)
+
     if _OS == "Linux":
         if shutil.which("nmcli"):
-            _set_dhcp_nmcli(adapter)
+            _set_dhcp_nmcli(adapter, deadline)
         elif shutil.which("dhclient"):
-            subprocess.run(
-                ["ip", "addr", "flush", "dev", adapter],
-                capture_output=True, **_POPEN_FLAGS,
-            )
-            _run(["dhclient", "-r", adapter])
-            _run(["dhclient", adapter])
+            _exec(["ip", "addr", "flush", "dev", adapter], deadline, "ip flush")
+            _run(["dhclient", "-r", adapter], deadline)
+            _run(["dhclient", adapter], deadline)
         elif shutil.which("dhcpcd"):
-            subprocess.run(
-                ["ip", "addr", "flush", "dev", adapter],
-                capture_output=True, **_POPEN_FLAGS,
-            )
-            _run(["dhcpcd", adapter])
+            _exec(["ip", "addr", "flush", "dev", adapter], deadline, "ip flush")
+            _run(["dhcpcd", adapter], deadline)
         else:
             raise RuntimeError(
                 "No se encontro nmcli, dhclient ni dhcpcd. "
                 "Instala NetworkManager: sudo apt install network-manager"
             )
-
     elif _OS == "Windows":
-        _set_dhcp_windows(adapter)
-
+        _set_dhcp_windows(adapter, deadline)
     else:
         raise RuntimeError("Sistema operativo no soportado: {}".format(_OS))
 
 
-def _set_dhcp_nmcli(adapter: str) -> None:
+def _set_dhcp_nmcli(adapter: str, deadline: Deadline) -> None:
     """
     Activa DHCP en un adaptador mediante NetworkManager (nmcli).
 
@@ -391,21 +417,18 @@ def _set_dhcp_nmcli(adapter: str) -> None:
         Si ningun comando nmcli tiene exito.
     """
     # --- 1. Obtener el perfil activo del dispositivo ----------------------
-    result = subprocess.run(
+    result = _exec(
         ["nmcli", "-t", "-f", "GENERAL.CONNECTION", "dev", "show", adapter],
-        capture_output=True, text=True, **_POPEN_FLAGS,
+        deadline, "nmcli dev show",
     )
     connection_name = ""
     for line in result.stdout.splitlines():
-        # Formato terse: "GENERAL.CONNECTION:nombre-del-perfil"
         if line.startswith("GENERAL.CONNECTION:"):
             connection_name = line.split(":", 1)[1].strip()
             break
 
     if not connection_name or connection_name == "--":
-        # Sin perfil activo: pedir a NM que conecte el dispositivo.
-        # NM creara un perfil automatico con DHCP.
-        _run(["nmcli", "dev", "connect", adapter])
+        _run(["nmcli", "dev", "connect", adapter], deadline)
         return
 
     # --- 2. Modificar el perfil para DHCP ---------------------------------
@@ -415,17 +438,14 @@ def _set_dhcp_nmcli(adapter: str) -> None:
         "ipv4.addresses", "",
         "ipv4.gateway",   "",
         "ipv4.dns",       "",
-    ])
+    ], deadline)
 
     # --- 3. Ciclo down/up para aplicar cambios ----------------------------
-    subprocess.run(
-        ["nmcli", "con", "down", connection_name],
-        capture_output=True, **_POPEN_FLAGS,
-    )
-    _run(["nmcli", "con", "up", connection_name, "ifname", adapter])
+    _exec(["nmcli", "con", "down", connection_name], deadline, "nmcli con down")
+    _run(["nmcli", "con", "up", connection_name, "ifname", adapter], deadline)
 
 
-def _set_dhcp_windows(adapter: str) -> None:
+def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
     """
     Activa DHCP en un adaptador Windows de forma robusta.
 
@@ -459,6 +479,10 @@ def _set_dhcp_windows(adapter: str) -> None:
         "$idx = (Get-NetAdapter | Where-Object { $_.Name -eq '__NAME__' })"
         ".ifIndex;"
         "if (-not $idx) { throw 'Adaptador no encontrado: __NAME__' };"
+        "if (-not (Get-NetIPInterface -InterfaceIndex $idx"
+        " -AddressFamily IPv4 -ErrorAction SilentlyContinue)) {"
+        " [Console]::Error.WriteLine('Adaptador sin IPv4 activo"
+        " (deshabilitado o protocolo IPv4 desmarcado)'); exit 2 };"
         "Set-NetIPInterface -InterfaceIndex $idx -AddressFamily IPv4"
         " -Dhcp Enabled;"
         "Get-NetRoute -InterfaceIndex $idx -AddressFamily IPv4"
@@ -472,46 +496,56 @@ def _set_dhcp_windows(adapter: str) -> None:
         " -ResetServerAddresses;"
     ).replace("__NAME__", adapter.replace("'", "''"))
 
-    try:
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", script],
-            capture_output=True, text=True, timeout=30, **_POPEN_FLAGS,
-        )
-        if proc.returncode != 0:
-            raise RuntimeError(proc.stderr.strip() or proc.stdout.strip())
+        proc = _exec(
+        ["powershell", "-NoProfile", "-Command", script],
+        deadline, "configurar DHCP",
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or proc.stdout.strip())
 
-        # Renovar la concesion; un fallo aqui no es critico (el adaptador ya
-        # esta en DHCP y obtendra IP por si solo), por eso se ignora.
-        subprocess.run(
-            ["ipconfig", "/renew", adapter],
-            capture_output=True, timeout=45, **_POPEN_FLAGS,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("Tiempo de espera agotado: {}".format(exc))
-    except FileNotFoundError as exc:
-        raise RuntimeError("PowerShell no disponible: {}".format(exc))
+    # El codigo de salida se ignora (p. ej. cable desconectado), pero un
+    # timeout si se notifica.
+    try:
+        _exec(["ipconfig", "/renew", adapter], deadline,
+              "ipconfig /renew", DHCP_RENEW_TIMEOUT_S)
+    except OperationTimeout as exc:
+        raise OperationTimeout(
+            "DHCP activado, pero sin concesion todavia: {}".format(exc)
+        ) from None
 
 
 # ===========================================================================
 # Helpers privados
 # ===========================================================================
 
-def _run(cmd: list[str]) -> None:
-    """
-    Ejecuta un comando del sistema y lanza ``RuntimeError`` si falla.
+def _exec(
+    cmd: list[str], deadline: Deadline, step: str,
+    max_s: Optional[float] = None,
+) -> subprocess.CompletedProcess:
+    """Ejecuta un comando sin exceder el tiempo disponible.
 
-    Parameters
-    ----------
-    cmd : list[str]
-        Tokens del comando a ejecutar.
-
-    Raises
-    ------
-    RuntimeError
-        Con el mensaje de error de stderr (o stdout si stderr esta vacio).
+    No comprueba el codigo de salida. ``errors="replace"`` evita que un
+    caracter no decodificable de la consola de Windows aborte el hilo.
     """
-    logger.debug("Ejecutando: %s", " ".join(cmd))
-    result = subprocess.run(cmd, capture_output=True, text=True, **_POPEN_FLAGS)
+    timeout = deadline.remaining(step)
+    if max_s is not None:
+        timeout = min(timeout, max_s)
+    logger.debug("Ejecutando (%.0f s): %s", timeout, " ".join(cmd))
+    try:
+        return subprocess.run(
+            cmd, capture_output=True, text=True, errors="replace",
+            timeout=timeout, **_POPEN_FLAGS,
+        )
+    except subprocess.TimeoutExpired:
+        raise deadline.error(step) from None
+    except OSError as exc:
+        raise RuntimeError(
+            "No se pudo ejecutar {}: {}".format(cmd[0], exc)) from exc
+
+
+def _run(cmd: list[str], deadline: Deadline) -> None:
+    """Como :func:`_exec`, pero lanza RuntimeError si el comando falla."""
+    result = _exec(cmd, deadline, " ".join(cmd[:3]))
     if result.returncode != 0:
         raise RuntimeError(result.stderr.strip() or result.stdout.strip())
 
@@ -533,7 +567,7 @@ def _mask_to_cidr(mask: str) -> int:
     return sum(bin(int(octet)).count("1") for octet in mask.split("."))
 
 
-def _find_adapter_with_ip(ip: str) -> Optional[str]:
+def _find_adapter_with_ip(ip: str, deadline: Deadline) -> Optional[str]:
     """
     Busca en que adaptador del sistema esta asignada una direccion IP.
 
@@ -549,24 +583,17 @@ def _find_adapter_with_ip(ip: str) -> Optional[str]:
     str or None
         Nombre del adaptador que tiene esa IP, o ``None`` si no se encuentra.
     """
-    try:
-        result = subprocess.run(
-            ["ip", "-o", "-4", "addr", "show"],
-            capture_output=True, text=True, **_POPEN_FLAGS,
-        )
-        for line in result.stdout.splitlines():
-            # Formato: "2: eth0    inet 192.168.1.10/24 ..."
-            parts = line.split()
-            if len(parts) >= 4:
-                addr = parts[3].split("/")[0]
-                if addr == ip:
-                    return parts[1].rstrip(":")
-    except Exception:
-        pass
+    result = _exec(["ip", "-o", "-4", "addr", "show"], deadline, "comprobar IP")
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 4 and parts[3].split("/")[0] == ip:
+            return parts[1].rstrip(":")
     return None
 
 
-def _find_adapter_with_ip_windows(ip: str, exclude: str) -> Optional[str]:
+def _find_adapter_with_ip_windows(
+    ip: str, exclude: str, deadline: Deadline
+) -> Optional[str]:
     """
     Busca en Windows otro adaptador que ya tenga asignada una direccion IP.
 
@@ -618,13 +645,10 @@ if ($owner) { Write-Output $owner }
 """.replace("__IP__", ip.replace("'", "''"))
     script = script.replace("__NAME__", exclude.replace("'", "''"))
 
-    try:
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", script],
-            capture_output=True, text=True, timeout=15, **_POPEN_FLAGS,
-        )
-    except (subprocess.SubprocessError, OSError) as exc:
-        raise RuntimeError("No se pudo comprobar la IP: {}".format(exc))
+    proc = _exec(
+        ["powershell", "-NoProfile", "-Command", script],
+        deadline, "comprobar IP en uso",
+    )
 
     if proc.returncode != 0:
         raise RuntimeError(
@@ -633,7 +657,7 @@ if ($owner) { Write-Output $owner }
 
     return proc.stdout.strip() or None
 
-def _apply_linux(adapter: str, ip: str, mask: str, gateway: str) -> None:
+def _apply_linux(adapter: str, ip: str, mask: str, gateway: str, deadline: Deadline) -> None:
     """
     Aplica configuracion IP en Linux usando iproute2.
 
@@ -664,27 +688,24 @@ def _apply_linux(adapter: str, ip: str, mask: str, gateway: str) -> None:
 
     # La comprobacion de conflicto se hace ANTES de cualquier modificacion
     # para no dejar el adaptador sin IP si hay conflicto.
-    existing = _find_adapter_with_ip(ip)
+    existing = _find_adapter_with_ip(ip, deadline)
     if existing and existing != adapter:
         raise RuntimeError(t("error_ip_in_use", ip, existing))
-
-    # Si la IP ya esta en este adaptador no hay nada que hacer
     if existing == adapter:
         return
 
-    _run(["ip", "addr", "flush", "dev", adapter])
-    _run(["ip", "addr", "add", "{}/{}".format(ip, cidr), "dev", adapter])
-    _run(["ip", "link", "set", adapter, "up"])
+    _run(["ip", "addr", "flush", "dev", adapter], deadline)
+    _run(["ip", "addr", "add", "{}/{}".format(ip, cidr), "dev", adapter], deadline)
+    _run(["ip", "link", "set", adapter, "up"], deadline)
 
     if gateway:
-        subprocess.run(
-            ["ip", "route", "del", "default", "dev", adapter],
-            capture_output=True, **_POPEN_FLAGS,
-        )
-        _run(["ip", "route", "add", "default", "via", gateway, "dev", adapter])
+        _exec(["ip", "route", "del", "default", "dev", adapter],
+              deadline, "ip route del")
+        _run(["ip", "route", "add", "default", "via", gateway,
+              "dev", adapter], deadline)
 
 
-def _apply_windows(adapter: str, ip: str, mask: str, gateway: str) -> None:
+def _apply_windows(adapter: str, ip: str, mask: str, gateway: str, deadline: Deadline) -> None:
     """
     Aplica configuracion IP en Windows usando netsh.
 
@@ -707,7 +728,7 @@ def _apply_windows(adapter: str, ip: str, mask: str, gateway: str) -> None:
 
     # Comprobar ANTES de tocar nada: netsh puede dejar el adaptador en
     # manual y fallar despues con "El objeto ya existe".
-    existing = _find_adapter_with_ip_windows(ip, exclude=adapter)
+    existing = _find_adapter_with_ip_windows(ip, adapter, deadline)
     if existing:
         raise RuntimeError(t("error_ip_in_use", ip, existing))
 
@@ -720,4 +741,4 @@ def _apply_windows(adapter: str, ip: str, mask: str, gateway: str) -> None:
     ]
     if gateway:
         cmd += ["gateway={}".format(gateway), "gwmetric=1"]
-    _run(cmd)
+    _run(cmd, deadline)

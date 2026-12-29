@@ -52,6 +52,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_dhcp_all"     : "DHCP todos",
         "confirm_dhcp_one" : "Pasar {} a DHCP automatico?",
         "confirm_dhcp_all" : "Pasar TODOS los adaptadores a DHCP automatico?",
+        "error_timeout"    : "ALARMA TIMEOUT en '{}': {}",
     },
     "en": {
         "title"            : "IP Switcher - IP Changer",
@@ -82,6 +83,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "btn_dhcp_all"     : "DHCP all",
         "confirm_dhcp_one" : "Set {} to automatic DHCP?",
         "confirm_dhcp_all" : "Set ALL adapters to automatic DHCP?",
+        "error_timeout"    : "TIMEOUT ALARM on '{}': {}",
     },
 }
 

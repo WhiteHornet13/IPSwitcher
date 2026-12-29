@@ -21,7 +21,7 @@
 set -euo pipefail
 
 APP_NAME="IPSwitcher"
-APP_VERSION="1.4.0"
+APP_VERSION="1.4.1"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${REPO_ROOT}/src"

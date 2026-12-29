@@ -1,5 +1,13 @@
 **Changelog — IPSwitcher**  
 
+## [1.4.1] — 2026-12-29
+
+### Corregido
+- Aplicar IP y DHCP tienen un límite de tiempo por adaptador (20 s y 30 s);
+  al superarlo se muestra una alarma en el log.
+- "DHCP todos" continúa con el siguiente adaptador aunque uno falle.
+- Windows: un adaptador sin interfaz IPv4 muestra un mensaje claro.
+
 ## [1.4.0] — 2026-12-22
 
 ### Añadido

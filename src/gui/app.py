@@ -42,6 +42,7 @@ from ..network import (
     get_current_ip,
     get_network_adapters,
     set_dhcp,
+    OperationTimeout,
 )
 from ..privileges import check_privileges
 from .styles import COLORS, configure_styles
@@ -422,10 +423,12 @@ class IPSwitcherGUI:
         try:
             apply_profile(adapter, profile)
             self._log("ok", t("success"))
-            # Retardo de 800 ms para que el SO complete la asignacion
-            self.root.after(800, self._update_current_ip, adapter)
-        except RuntimeError as exc:
+        except OperationTimeout as exc:
+            self._log("err", t("error_timeout", adapter, exc))
+        except Exception as exc:
             self._log("err", t("error_apply", exc))
+        # Refrescar siempre: tras un fallo el adaptador puede haber cambiado
+        self.root.after(800, self._update_current_ip, adapter)
 
     def _dhcp_selected(self) -> None:
         """Pasa el adaptador actualmente seleccionado a DHCP."""
@@ -474,8 +477,10 @@ class IPSwitcherGUI:
             try:
                 set_dhcp(adapter)
                 self._log("ok", "DHCP aplicado en {}.".format(adapter))
-            except RuntimeError as exc:
-                self._log("err", t("error_apply", exc))
+            except OperationTimeout as exc:
+                self._log("err", t("error_timeout", adapter, exc))
+            except Exception as exc:  # ningun fallo debe detener el resto
+                self._log("err", t("error_apply", "{}: {}".format(adapter, exc)))
 
         label   = self._adapter_var.get()
         current = self._adapter_map.get(label, label)

@@ -20,7 +20,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 APP_NAME    = "IPSwitcher"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 APP_REPO    = "https://github.com/WhiteHornet13/IPSwitcher"
 
 # ---------------------------------------------------------------------------
@@ -52,3 +52,10 @@ _POPEN_FLAGS: dict = (
     if platform.system() == "Windows"
     else {}
 )
+
+# ---------------------------------------------------------------------------
+# Limites de tiempo (segundos). Son totales POR ADAPTADOR, no por comando.
+# ---------------------------------------------------------------------------
+APPLY_TIMEOUT_S = 5       # aplicar IP estatica
+DHCP_TIMEOUT_S = 5        # activar DHCP
+DHCP_RENEW_TIMEOUT_S = 5  # tope de "ipconfig /renew" dentro del anterior
