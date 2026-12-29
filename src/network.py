@@ -496,7 +496,7 @@ def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
         " -ResetServerAddresses;"
     ).replace("__NAME__", adapter.replace("'", "''"))
 
-        proc = _exec(
+    proc = _exec(
         ["powershell", "-NoProfile", "-Command", script],
         deadline, "configurar DHCP",
     )
