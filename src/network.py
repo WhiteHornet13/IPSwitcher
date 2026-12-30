@@ -1,19 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-network.py — Operaciones de red de IPSwitcher
-=============================================
-Encapsula toda la logica de sistema relacionada con la red:
+network.py — Operaciones de red
+================================
+Detecta adaptadores, consulta su estado y configura IP estática o DHCP.
 
-- Deteccion de adaptadores de red (Linux / Windows).
-- Consulta del hardware de cada adaptador.
-- Aplicacion de configuracion IP estatica (iproute2 en Linux, netsh en Windows).
-- Configuracion de DHCP automatico.
-
-Dependencias del sistema
-------------------------
-Linux  : iproute2 (``ip``), udevadm, dhclient o dhcpcd.
-Windows: netsh, ipconfig, PowerShell/WMI.
+Herramientas del sistema
+    Linux   : ip, udevadm; nmcli, dhclient o dhcpcd.
+    Windows : netsh, ipconfig y PowerShell.
 """
 
 import json
@@ -39,15 +33,14 @@ logger = logging.getLogger(APP_NAME)
 _OS = platform.system()
 
 class OperationTimeout(RuntimeError):
-    """La operacion de red supero su limite de tiempo.
+    """La operación de red superó su límite de tiempo.
 
     Hereda de RuntimeError para que la CLI la capture sin cambios.
     """
 
 
 class Deadline:
-    """Presupuesto de tiempo compartido por todos los pasos de una operacion."""
-
+    """Presupuesto de tiempo compartido por todos los pasos de una operación."""
     def __init__(self, seconds: float) -> None:
         self.seconds = seconds
         self._end = time.monotonic() + seconds
@@ -64,22 +57,14 @@ class Deadline:
         return left
 
 
-# ===========================================================================
-# Deteccion de adaptadores
-# ===========================================================================
+# Detección de adaptadores
+
 
 def get_network_adapters() -> list[str]:
     """
-    Devuelve la lista de nombres de adaptadores de red activos en el sistema.
+    Devuelve ordenados los nombres de los adaptadores, activos o no.
 
-    Linux  : Lee ``/sys/class/net`` excluyendo la interfaz de loopback ``lo``.
-    Windows: Parsea la salida de ``netsh interface show interface``.
-
-    Returns
-    -------
-    list[str]
-        Lista ordenada alfabeticamente. Puede estar vacia si no se detectan
-        adaptadores o el sistema operativo no esta soportado.
+    En Linux excluye ``lo``. Devuelve una lista vacía si no puede listarlos.
     """
     adapters: list[str] = []
 
@@ -112,34 +97,16 @@ def get_network_adapters() -> list[str]:
     return sorted(adapters)
 
 
-# ===========================================================================
-# Deteccion de hardware de adaptadores
-# ===========================================================================
+# Detección de hardware de adaptadores
+
 
 def get_adapter_hardware(adapter: str, _cache: Optional[dict] = None) -> str:
     """
-    Devuelve una descripcion del hardware asociado a un adaptador de red.
+    Devuelve la descripción del hardware del adaptador, o ``""``.
 
-    Linux  : Lee ``ID_MODEL_FROM_DATABASE`` / ``ID_MODEL`` de udevadm.
-             Fallback al nombre del driver en
-             ``/sys/class/net/<iface>/device/driver``.
-    Windows: Usa el diccionario pre-cargado ``_cache`` generado por
-             :func:`get_all_adapter_hardware` para evitar un proceso
-             PowerShell por cada adaptador. Si no hay cache realiza una
-             consulta individual (mas lenta).
-
-    Parameters
-    ----------
-    adapter : str
-        Nombre del adaptador (ej: ``'eth0'``, ``'Ethernet'``).
-    _cache : dict, optional
-        En Windows, dict ``{nombre_adaptador: descripcion}`` pre-cargado.
-        Si es ``None`` se realiza la consulta individual.
-
-    Returns
-    -------
-    str
-        Descripcion del hardware o cadena vacia si no se pudo determinar.
+    En Linux usa udevadm y, si no da modelo, el driver o ``(virtual)``.
+    En Windows usa ``_cache`` (ver :func:`get_all_adapter_hardware`) y, sin
+    él, hace una consulta individual.
     """
     if _OS == "Linux":
         try:
@@ -189,19 +156,9 @@ def get_adapter_hardware(adapter: str, _cache: Optional[dict] = None) -> str:
 
 def get_all_adapter_hardware() -> dict[str, str]:
     """
-    Consulta el hardware de TODOS los adaptadores en una sola operacion.
+    Devuelve ``{adaptador: hardware}`` de todos los adaptadores.
 
-    Linux  : Llama a :func:`get_adapter_hardware` por cada interfaz
-             (udevadm es rapido y no abre ventana de consola).
-    Windows: Una sola llamada PowerShell/WMI que devuelve todos los
-             adaptadores serializados como JSON, evitando el parpadeo de
-             consola que causaria un proceso por cada interfaz.
-
-    Returns
-    -------
-    dict[str, str]
-        ``{nombre_adaptador: descripcion_hardware}``.
-        Diccionario vacio si la consulta falla.
+    En Windows hace una sola llamada a PowerShell, que es lenta de arrancar.
     """
     result_map: dict[str, str] = {}
 
@@ -242,22 +199,7 @@ def get_all_adapter_hardware() -> dict[str, str]:
 
 
 def get_current_ip(adapter: str) -> str:
-    """
-    Consulta la direccion IP actualmente asignada a un adaptador de red.
-
-    Linux  : ``ip -o -4 addr show dev <adapter>``
-    Windows: Parsea la salida de ``ipconfig`` buscando el bloque del adaptador.
-
-    Parameters
-    ----------
-    adapter : str
-        Nombre real del adaptador (sin etiqueta de hardware).
-
-    Returns
-    -------
-    str
-        Direccion IPv4 o cadena vacia si no se pudo determinar.
-    """
+    """Devuelve la primera IPv4 del adaptador, o ``""`` si no se obtiene."""
     ip = ""
     try:
         if _OS == "Linux":
@@ -272,11 +214,8 @@ def get_current_ip(adapter: str) -> str:
                     break
 
         elif _OS == "Windows":
-            # No se usa -InterfaceAlias porque trata el valor como wildcard:
-            # nombres como "LAN [X1 P1]" no coinciden ([ ] son una clase de
-            # caracteres). Se filtra con -eq, que compara el texto literal
-            # (sin distinguir mayusculas). Las llaves van duplicadas porque
-            # el script pasa por str.format().
+            # Se filtra con -eq porque -InterfaceAlias trata "[ ]" como
+            # comodines. Las llaves van duplicadas por str.format().
             script = (
                 "Get-NetIPAddress"
                 " -AddressFamily IPv4"
@@ -301,16 +240,14 @@ def get_current_ip(adapter: str) -> str:
 
     return ip
 
-# ===========================================================================
 # Estado del adaptador y red conectada
-# ===========================================================================
 
 @dataclass(frozen=True)
 class AdapterStatus:
     """Estado de un adaptador.
 
     ``enabled`` es ``None`` si no se pudo consultar. ``network`` puede quedar
-    vacio aunque haya conexion (p. ej. Linux sin NetworkManager).
+    vacío aunque haya conexión (p. ej. Linux sin NetworkManager).
     """
     enabled: Optional[bool] = None
     connected: bool = False
@@ -335,7 +272,12 @@ def get_adapter_status(adapter: str) -> AdapterStatus:
 
 
 def _query(cmd: list[str]) -> str:
-    """Ejecuta una consulta y devuelve su salida UTF-8; falla si no es 0."""
+    """
+    Ejecuta una consulta y devuelve su salida como texto UTF-8.
+
+    Lanza una excepción de ``subprocess`` si el código de salida no es 0 o
+    se supera ``STATUS_TIMEOUT_S``.
+    """
     return subprocess.run(
         cmd, capture_output=True, encoding="utf-8", errors="replace",
         timeout=STATUS_TIMEOUT_S, check=True, **_POPEN_FLAGS,
@@ -343,6 +285,7 @@ def _query(cmd: list[str]) -> str:
 
 
 def _status_linux(adapter: str) -> AdapterStatus:
+    """Obtiene el estado desde ``/sys/class/net`` y la red con nmcli."""
     base = Path("/sys/class/net") / adapter
 
     # Bit 0 de flags = IFF_UP (activado administrativamente)
@@ -368,8 +311,7 @@ def _status_linux(adapter: str) -> AdapterStatus:
 
 
 def _status_windows(adapter: str) -> AdapterStatus:
-    # Se comparan valores numericos (1 = Up), independientes del idioma.
-    # -eq evita que "[ ]" del nombre se interprete como wildcard.
+    """Obtiene el estado y la red con una sola llamada a PowerShell."""
     script = (
         "$ErrorActionPreference = 'Stop';"
         "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"
@@ -389,27 +331,20 @@ def _status_windows(adapter: str) -> AdapterStatus:
     connected = data["oper"] == 1
     return AdapterStatus(True, connected, data["network"] if connected else "")
 
-# ===========================================================================
+
 # Aplicacion de configuracion IP
-# ===========================================================================
 
 def apply_profile(adapter: str, profile: dict) -> None:
     """
-    Aplica una configuracion IP estatica a un adaptador de red.
+    Aplica al adaptador la IP estática de ``profile``.
 
-    Delega en :func:`_apply_linux` o :func:`_apply_windows` segun el SO.
-
-    Parameters
-    ----------
-    adapter : str
-        Nombre del adaptador de red.
-    profile : dict
-        Diccionario con claves ``'ip'``, ``'mask'`` y ``'gateway'``.
+    Usa las claves ``ip``, ``mask`` y, si existe, ``gateway``.
 
     Raises
     ------
     RuntimeError
-        Si el comando subyacente falla o el SO no esta soportado.
+        Si falla un comando, la IP está en uso, se supera el tiempo
+        (:class:`OperationTimeout`) o el sistema no está soportado.
     """
     ip      = profile["ip"]
     mask    = profile["mask"]
@@ -433,32 +368,15 @@ def apply_profile(adapter: str, profile: dict) -> None:
 
 def set_dhcp(adapter: str) -> None:
     """
-    Configura un adaptador para obtener IP por DHCP automaticamente.
+    Configura el adaptador para obtener IP por DHCP.
 
-    Equivale a marcar "Obtener direccion IP automaticamente" y desmarcar
-    "Usar la siguiente direccion IP" en el panel de red del sistema.
-
-    Linux  : Usa ``nmcli`` (NetworkManager, Ubuntu 20.04+) como primera
-             opcion, operando sobre el dispositivo para no depender del
-             nombre exacto del perfil de conexion. Si NetworkManager no
-             esta disponible usa ``dhclient`` y luego ``dhcpcd`` como
-             fallback para distribuciones sin NM.
-    Windows: ``netsh interface ip set address source=dhcp`` seguido de
-             ``netsh interface ip set dns source=dhcp`` para limpiar
-             tambien el DNS estatico si lo hubiera.
-
-    Parameters
-    ----------
-    adapter : str
-        Nombre del adaptador de red.
+    En Linux usa nmcli y, si no está, dhclient o dhcpcd.
 
     Raises
     ------
     RuntimeError
-        Si no hay cliente DHCP disponible, el comando falla o el SO no
-        esta soportado.
-    """
-    
+        Si falla la operación, se supera el tiempo o no hay soporte.
+    """  
     deadline = Deadline(DHCP_TIMEOUT_S)
 
     if _OS == "Linux":
@@ -484,26 +402,10 @@ def set_dhcp(adapter: str) -> None:
 
 def _set_dhcp_nmcli(adapter: str, deadline: Deadline) -> None:
     """
-    Activa DHCP en un adaptador mediante NetworkManager (nmcli).
+    Pone en DHCP el perfil activo del dispositivo y reactiva la conexión.
 
-    Estrategia
-    ----------
-    1. Obtiene el nombre del perfil de conexion activo del dispositivo.
-       Si el dispositivo no tiene perfil activo crea uno temporal.
-    2. Modifica ese perfil para que use DHCP (ipv4.method=auto) y borra
-       la IP estatica, gateway y DNS fijos.
-    3. Desactiva y reactiva la conexion para que NM aplique los cambios
-       y solicite una concesion DHCP al servidor.
-
-    Parameters
-    ----------
-    adapter : str
-        Nombre del dispositivo de red (ej: ``'eth0'``, ``'enp3s0'``).
-
-    Raises
-    ------
-    RuntimeError
-        Si ningun comando nmcli tiene exito.
+    Si no hay perfil activo, ejecuta ``nmcli dev connect``, que no cambia el
+    método IP de un perfil existente.
     """
     # --- 1. Obtener el perfil activo del dispositivo ----------------------
     result = _exec(
@@ -536,31 +438,11 @@ def _set_dhcp_nmcli(adapter: str, deadline: Deadline) -> None:
 
 def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
     """
-    Activa DHCP en un adaptador Windows de forma robusta.
+    Activa DHCP con PowerShell y renueva la concesión.
 
-    ``netsh ... source=dhcp`` falla con "DHCP ya esta habilitado" cuando el
-    flag DHCP de la interfaz esta desincronizado respecto a la configuracion
-    real (adaptador pasado a manual desde el panel de red). Equivale al
-    boton "Aceptar" del dialogo de propiedades IPv4: reescribe la
-    configuracion completa de la interfaz.
-
-    Pasos (PowerShell):
-    1. Localiza la interfaz por ``ifIndex`` (comparacion literal con -eq;
-       ``-Name``/``-InterfaceAlias`` interpretan ``[ ]`` como wildcard).
-    2. Fuerza ``-Dhcp Enabled`` en la interfaz IPv4.
-    3. Elimina gateway por defecto e IPs de origen ``Manual``.
-    4. Restablece los servidores DNS a automaticos.
-    5. Renueva la concesion con ``ipconfig /renew``.
-
-    Parameters
-    ----------
-    adapter : str
-        Nombre del adaptador (``NetConnectionID``).
-
-    Raises
-    ------
-    RuntimeError
-        Si PowerShell falla o se agota el tiempo de espera.
+    No usa ``netsh source=dhcp`` porque puede responder que DHCP ya está
+    habilitado aunque el adaptador tenga configuración manual. Elimina la
+    puerta de enlace y las IP manuales y restablece los DNS.
     """
     # Se usa un marcador en lugar de str.format() para no duplicar llaves
     script = (
@@ -603,18 +485,24 @@ def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
         ) from None
 
 
-# ===========================================================================
-# Helpers privados
-# ===========================================================================
 
+# Funciones privadas
 def _exec(
     cmd: list[str], deadline: Deadline, step: str,
     max_s: Optional[float] = None,
 ) -> subprocess.CompletedProcess:
-    """Ejecuta un comando sin exceder el tiempo disponible.
+    """
+    Ejecuta un comando sin exceder el tiempo disponible.
 
-    No comprueba el codigo de salida. ``errors="replace"`` evita que un
-    caracter no decodificable de la consola de Windows aborte el hilo.
+    No comprueba el código de salida. Los caracteres que no se puedan
+    decodificar se reemplazan, para que no interrumpan la operación.
+
+    Raises
+    ------
+    OperationTimeout
+        Si se agota el tiempo.
+    RuntimeError
+        Si el comando no se puede ejecutar.
     """
     timeout = deadline.remaining(step)
     if max_s is not None:
@@ -640,38 +528,12 @@ def _run(cmd: list[str], deadline: Deadline) -> None:
 
 
 def _mask_to_cidr(mask: str) -> int:
-    """
-    Convierte mascara en notacion decimal punteada a longitud de prefijo CIDR.
-
-    Parameters
-    ----------
-    mask : str
-        Mascara en formato ``'x.x.x.x'`` (ej: ``'255.255.255.0'``).
-
-    Returns
-    -------
-    int
-        Longitud del prefijo (ej: 24).
-    """
+    """Convierte una máscara en prefijo CIDR: ``255.255.255.0`` -> ``24``."""
     return sum(bin(int(octet)).count("1") for octet in mask.split("."))
 
 
 def _find_adapter_with_ip(ip: str, deadline: Deadline) -> Optional[str]:
-    """
-    Busca en que adaptador del sistema esta asignada una direccion IP.
-
-    Solo funciona en Linux. Recorre la salida de ``ip -o -4 addr show``.
-
-    Parameters
-    ----------
-    ip : str
-        Direccion IPv4 a buscar (sin mascara).
-
-    Returns
-    -------
-    str or None
-        Nombre del adaptador que tiene esa IP, o ``None`` si no se encuentra.
-    """
+    """Devuelve el adaptador que tiene ``ip``, o ``None``. Solo Linux."""
     result = _exec(["ip", "-o", "-4", "addr", "show"], deadline, "comprobar IP")
     for line in result.stdout.splitlines():
         parts = line.split()
@@ -684,31 +546,10 @@ def _find_adapter_with_ip_windows(
     ip: str, exclude: str, deadline: Deadline
 ) -> Optional[str]:
     """
-    Busca en Windows otro adaptador que ya tenga asignada una direccion IP.
+    Devuelve otro adaptador (distinto de ``exclude``) con ``ip``, o ``None``.
 
-    Consulta dos fuentes:
-
-    1. Las direcciones activas (``Get-NetIPAddress``).
-    2. La configuracion estatica del registro, para cubrir adaptadores sin
-       cable o deshabilitados cuya IP puede no figurar como activa.
-
-    Parameters
-    ----------
-    ip : str
-        Direccion IPv4 a buscar (sin mascara).
-    exclude : str
-        Adaptador destino. Se ignora: reaplicarle su propia IP es valido.
-
-    Returns
-    -------
-    str or None
-        Nombre del adaptador que ya tiene la IP, o ``None`` si esta libre.
-
-    Raises
-    ------
-    RuntimeError
-        Si no se puede hacer la comprobacion. Ante la duda no se modifica
-        el adaptador.
+    Revisa las direcciones activas y el registro, para incluir adaptadores
+    sin cable o deshabilitados. Lanza RuntimeError si no puede comprobarlo.
     """
     # Marcadores en lugar de str.format() para no duplicar las llaves
     script = r"""
@@ -748,35 +589,13 @@ if ($owner) { Write-Output $owner }
 
 def _apply_linux(adapter: str, ip: str, mask: str, gateway: str, deadline: Deadline) -> None:
     """
-    Aplica configuracion IP en Linux usando iproute2.
+    Aplica la configuración con iproute2.
 
-    Pasos:
-    1. Comprueba conflictos de IP en otros adaptadores.
-    2. Elimina las direcciones IP previas del adaptador destino.
-    3. Asigna la nueva IP con prefijo CIDR.
-    4. Levanta el interfaz si estuviera caido.
-    5. Establece la ruta predeterminada si se indico gateway.
-
-    Parameters
-    ----------
-    adapter : str
-        Nombre del interfaz (ej: ``'eth0'``, ``'enp3s0'``).
-    ip      : str
-        Direccion IPv4 a asignar.
-    mask    : str
-        Mascara de subred.
-    gateway : str
-        Puerta de enlace predeterminada. Cadena vacia para no configurar.
-
-    Raises
-    ------
-    RuntimeError
-        Si la IP ya esta asignada a otro adaptador o el comando falla.
+    Si el adaptador ya tiene la IP, no cambia nada. La comprobación de
+    conflictos se hace antes de borrar las direcciones actuales.
     """
     cidr = _mask_to_cidr(mask)
 
-    # La comprobacion de conflicto se hace ANTES de cualquier modificacion
-    # para no dejar el adaptador sin IP si hay conflicto.
     existing = _find_adapter_with_ip(ip, deadline)
     if existing and existing != adapter:
         raise RuntimeError(t("error_ip_in_use", ip, existing))
@@ -795,28 +614,8 @@ def _apply_linux(adapter: str, ip: str, mask: str, gateway: str, deadline: Deadl
 
 
 def _apply_windows(adapter: str, ip: str, mask: str, gateway: str, deadline: Deadline) -> None:
-    """
-    Aplica configuracion IP en Windows usando netsh.
+    """Aplica la configuración con netsh, si la IP no está en otro adaptador."""
 
-    Parameters
-    ----------
-    adapter : str
-        Nombre del adaptador (ej: ``'Local Area Connection'``).
-    ip      : str
-        Direccion IPv4 a asignar.
-    mask    : str
-        Mascara de subred.
-    gateway : str
-        Puerta de enlace predeterminada. Cadena vacia para no configurar.
-
-    Raises
-    ------
-    RuntimeError
-        Si el comando netsh falla.
-    """
-
-    # Comprobar ANTES de tocar nada: netsh puede dejar el adaptador en
-    # manual y fallar despues con "El objeto ya existe".
     existing = _find_adapter_with_ip_windows(ip, adapter, deadline)
     if existing:
         raise RuntimeError(t("error_ip_in_use", ip, existing))

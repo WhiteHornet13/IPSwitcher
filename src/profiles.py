@@ -1,40 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-profiles.py — Gestion de perfiles de IP
-========================================
-Carga el archivo JSON de perfiles y lo convierte en un diccionario
-plano listo para usar tanto en la GUI como en la CLI.
+profiles.py — Perfiles de IP
+=============================
+Carga ``ips.json`` y convierte su jerarquía en un diccionario plano que
+usan la GUI y la CLI.
 
-Esquema JSON esperado
----------------------
-::
+Formato del archivo::
 
-    {
-      "IPs": {
-        "lineas": [
-          {
-            "nombre": "Linea 1",
-            "maquinas": [
-              {
-                "nombre": "Maquina 1",
-                "equipos": [
-                  {
-                    "nombre"    : "Equipo 1",
-                    "IP-PC"     : "192.168.1.10",
-                    "Mascara"   : "255.255.255.0",
-                    "IP-Destino": "192.168.1.254"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    }
+    {"IPs": {"lineas": [
+        {"nombre": "Linea 1", "maquinas": [
+            {"nombre": "Maquina 1", "equipos": [
+                {"nombre": "Equipo 1",
+                 "IP-PC": "192.168.1.10",
+                 "Mascara": "255.255.255.0",
+                 "IP-Destino": "192.168.1.254"}
+            ]}
+        ]}
+    ]}}
 
-El diccionario plano resultante usa claves con formato:
-``"Linea 1 / Maquina 1 / Equipo 1"``
+``IP-Destino`` es la IP del equipo al que nos vamos a conectar
 """
 
 import json
@@ -52,26 +37,25 @@ logger = logging.getLogger(APP_NAME)
 
 def load_profiles(path: Path = PROFILES_FILE) -> dict:
     """
-    Carga y valida el archivo JSON de perfiles de IP.
+    Lee el archivo JSON de perfiles.
 
-    Si el archivo no existe o tiene formato invalido muestra un dialogo de
-    error (si hay entorno grafico disponible), registra el error en el log
-    y termina la aplicacion con codigo de salida 1.
+    Si no existe, no se puede leer o no es JSON válido, registra el error,
+    intenta mostrarlo en un diálogo y termina la aplicación.
 
     Parameters
     ----------
     path : Path, optional
-        Ruta al archivo JSON. Por defecto usa ``PROFILES_FILE`` de constants.
+        Ruta del archivo. Por defecto, ``PROFILES_FILE``.
 
     Returns
     -------
     dict
-        Contenido completo del JSON tal como lo parsea ``json.load()``.
+        Contenido del JSON, sin validar su estructura.
 
     Raises
     ------
     SystemExit
-        Si el archivo no existe o no es JSON valido.
+        Con código 1 si la carga falla.
     """
     if not path.exists():
         msg = t("error_load", str(path))
@@ -93,34 +77,19 @@ def load_profiles(path: Path = PROFILES_FILE) -> dict:
 
 def get_flat_profiles(data: dict) -> dict[str, dict]:
     """
-    Aplana la jerarquia Linea / Maquina / Equipo en un diccionario plano.
-
-    La clave resultante tiene el formato::
-
-        "Linea X / Maquina Y / Equipo Z"
-
-    El campo ``IP-Destino`` del JSON se almacena como ``destino`` con caracter
-    informativo exclusivamente; no se usa como gateway al aplicar la
-    configuracion (el gateway siempre queda vacio para evitar rutas erroneas).
+    Convierte la jerarquía Línea / Máquina / Equipo en un diccionario plano.
 
     Parameters
     ----------
     data : dict
-        Diccionario cargado desde el JSON mediante :func:`load_profiles`.
+        JSON devuelto por :func:`load_profiles`.
 
     Returns
     -------
     dict[str, dict]
-        Diccionario plano ``{ "Linea X / Maquina Y / Equipo Z": perfil }``.
-        Cada perfil es un dict con claves ``ip``, ``mask``, ``destino`` y
-        ``gateway`` (siempre cadena vacia).
-
-    Examples
-    --------
-    >>> data = load_profiles()
-    >>> profiles = get_flat_profiles(data)
-    >>> profiles["Linea 7 / Bobinadora / PLC Perini"]
-    {'ip': '192.168.214.246', 'mask': '255.255.255.0', 'destino': '0.0.0.0', 'gateway': ''}
+        ``{"Linea / Maquina / Equipo": perfil}``, donde cada perfil tiene las
+        claves ``ip``, ``mask``, ``destino`` y ``gateway``. Si dos equipos
+        generan la misma clave, se conserva el último.
     """
     flat: dict[str, dict] = {}
 
@@ -135,29 +104,17 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
                 flat[key] = {
                     "ip"     : equipo.get("IP-PC", ""),
                     "mask"   : equipo.get("Mascara", ""),
-                    # IP-Destino es solo informativo; no se aplica como gateway
                     "destino": equipo.get("IP-Destino", ""),
-                    "gateway": "",   # siempre en blanco
+                    "gateway": "",   # vacio a proposito: evita rutas erroneas
                 }
 
     return flat
 
 
-# ---------------------------------------------------------------------------
-# Helpers privados
-# ---------------------------------------------------------------------------
 
 def _show_error(message: str) -> None:
-    """
-    Muestra un dialogo de error de Tkinter si hay entorno grafico disponible.
-
-    Falla silenciosamente si no hay display (ej. ejecucion en servidor).
-
-    Parameters
-    ----------
-    message : str
-        Texto del error a mostrar.
-    """
+    """Muestra el error en un diálogo; no hace nada si no hay entorno gráfico."""
+    
     try:
         root = tk.Tk()
         root.withdraw()

@@ -3,30 +3,11 @@
 """
 app.py — Ventana principal de IPSwitcher
 =========================================
-Define la clase :class:`IPSwitcherGUI` que construye y gestiona la interfaz
-grafica completa de la aplicacion.
+De arriba abajo: cabecera con la versión y el estado del adaptador,
+selección de adaptador y perfil, detalle del perfil, botones y log.
 
-Estructura visual
------------------
-::
-
-    ┌──────────────────────────────────────────────────────┐
-    │ ◈  IPSwitcher  v1.2.4   IP Actual: x.x.x.x  ● admin │
-    ├──────────────────────────────────────────────────────┤
-    │ Adaptador de red: [eth0              ▼]  [⟳ Actualizar]│
-    │ Perfil de IP:     [Linea 7 / ...     ▼]              │
-    │ Nueva IP          Mascara            IP Destino       │
-    │ 192.168.214.246   255.255.255.0      0.0.0.0          │
-    ├──────────────────────────────────────────────────────┤
-    │ [▶  Aplicar                                       ]  │
-    │ [⇄ DHCP adaptador]  [⇄ DHCP todos]                   │
-    ├──────────────────────────────────────────────────────┤
-    │ LOG                                                  │
-    │ Adaptadores detectados: 3                            │
-    └──────────────────────────────────────────────────────┘
-
-Usa hilos daemon para todas las operaciones de red, evitando que la GUI
-quede bloqueada mientras se aplican cambios.
+Aplicar IP, activar DHCP y consultar el estado se hacen en hilos daemon
+para no bloquear la ventana. El resto de consultas va en el hilo principal.
 """
 
 import threading
@@ -52,15 +33,7 @@ from .styles import COLORS, configure_styles
 
 class IPSwitcherGUI:
     """
-    Ventana principal de la aplicacion IPSwitcher.
-
-    Parameters
-    ----------
-    root : tk.Tk
-        Instancia raiz de Tkinter.
-    profiles : dict[str, dict]
-        Diccionario plano de perfiles generado por
-        :func:`~src.profiles.get_flat_profiles`.
+       Ventana principal de la aplicación IPSwitcher.
     """
 
     def __init__(self, root: tk.Tk, profiles: dict[str, dict]) -> None:
@@ -68,8 +41,7 @@ class IPSwitcherGUI:
         self.profiles = profiles
         self.adapters : list[str] = []
 
-        # Mapa etiqueta_display -> nombre_real_del_SO
-        # (el display puede incluir descripcion de hardware)
+        # Texto del desplegable -> nombre real del adaptador
         self._adapter_map: dict[str, str] = {}
 
         # Numero de la ultima consulta de estado; descarta respuestas antiguas
@@ -85,7 +57,7 @@ class IPSwitcherGUI:
     # =========================================================================
 
     def _setup_window(self) -> None:
-        """Configura propiedades basicas de la ventana principal."""
+        """Configura título, tamaño, posición centrada e icono."""
         self.root.title(t("title"))
         self.root.resizable(False, False)
         self.root.configure(bg=COLORS["bg"])
@@ -114,10 +86,10 @@ class IPSwitcherGUI:
     # =========================================================================
 
     def _build_ui(self) -> None:
-        """Construye y dispone todos los widgets de la interfaz."""
+        """Crea y coloca los widgets."""
         c = COLORS
 
-        # ── Cabecera ──────────────────────────────────────────────────────
+        # Cabecera
         header = ttk.Frame(self.root, style="App.TFrame")
         header.pack(fill="x", padx=18, pady=(18, 4))
 
@@ -171,7 +143,7 @@ class IPSwitcherGUI:
             fill="x", padx=18, pady=(4, 10)
         )
 
-        # ── Panel de seleccion ────────────────────────────────────────────
+        # Panel de selección
         sel_frame = ttk.Frame(self.root, style="Panel.TFrame")
         sel_frame.pack(fill="x", padx=18, pady=4, ipady=10)
 
@@ -228,7 +200,7 @@ class IPSwitcherGUI:
         self._cb_profile.pack(side="left", padx=(8, 0))
         self._cb_profile.bind("<<ComboboxSelected>>", self._on_profile_change)
 
-        # ── Panel de detalle del perfil seleccionado ──────────────────────
+        # Panel de detalle del perfil seleccionado
         detail = ttk.Frame(self.root, style="Panel.TFrame")
         detail.pack(fill="x", padx=18, pady=4, ipady=8)
 
@@ -236,7 +208,7 @@ class IPSwitcherGUI:
         self._lbl_mask = self._add_detail_col(detail, t("mask"))
         self._lbl_gw   = self._add_detail_col(detail, t("destino"))
 
-        # ── Boton Aplicar ─────────────────────────────────────────────────
+        # Boton Aplicar
         ttk.Button(
             self.root,
             text="\u25b6  " + t("btn_apply"),
@@ -244,7 +216,7 @@ class IPSwitcherGUI:
             command=self._apply,
         ).pack(fill="x", padx=18, pady=(10, 4))
 
-        # ── Botones DHCP ──────────────────────────────────────────────────
+        # Botones DHCP
         dhcp_row = ttk.Frame(self.root, style="App.TFrame")
         dhcp_row.pack(fill="x", padx=18, pady=(0, 4))
 
@@ -262,7 +234,7 @@ class IPSwitcherGUI:
                 command=cmd,
             ).pack(side="left", expand=True, fill="x", padx=(0, 4))
 
-        # ── Area de log ───────────────────────────────────────────────────
+        # Area de log
         log_frame = ttk.Frame(self.root, style="App.TFrame")
         log_frame.pack(fill="both", expand=True, padx=18, pady=(4, 16))
 
@@ -299,21 +271,7 @@ class IPSwitcherGUI:
         self._log_box.tag_configure("warning", foreground=c["warning"])
 
     def _add_detail_col(self, parent: ttk.Frame, label_text: str) -> tk.Label:
-        """
-        Crea una columna de detalle (etiqueta + valor) en el panel de perfil.
-
-        Parameters
-        ----------
-        parent : ttk.Frame
-            Frame contenedor.
-        label_text : str
-            Texto de la etiqueta descriptiva.
-
-        Returns
-        -------
-        tk.Label
-            Label del valor (para actualizar posteriormente).
-        """
+        """Crea una columna etiqueta/valor y devuelve la del valor."""
         c = COLORS
         col = ttk.Frame(parent, style="Panel.TFrame")
         col.pack(side="left", expand=True, fill="x", padx=12)
@@ -337,13 +295,7 @@ class IPSwitcherGUI:
     # =========================================================================
 
     def _refresh_adapters(self) -> None:
-        """
-        Actualiza la lista de adaptadores con nombre real + hardware detectado.
-
-        Realiza una unica consulta de hardware para todos los adaptadores
-        (en Windows evita lanzar un proceso PowerShell por cada interfaz).
-        Mantiene el mapa interno ``_adapter_map`` etiqueta->nombre_real.
-        """
+        """Recarga los adaptadores y selecciona el primero."""
         raw      = get_network_adapters()
         hw_cache = get_all_adapter_hardware()
 
@@ -366,22 +318,14 @@ class IPSwitcherGUI:
         self._log("info", "Adaptadores detectados: {}".format(len(raw)))
 
     def _update_current_ip(self, adapter: str) -> None:
-        """
-        Consulta y muestra la IP actualmente asignada al adaptador indicado.
-
-        Parameters
-        ----------
-        adapter : str
-            Nombre real del adaptador (sin la etiqueta de hardware).
-        """
+        """Muestra la IP del adaptador y actualiza su estado."""
         ip = get_current_ip(adapter)
         self._lbl_current_ip.configure(
             text="IP Actual: {}".format(ip) if ip else "IP Actual: \u2014"    
         )
-                # >>> TEMPORAL-DEBUG (borrar este bloque entero al corregir get_current_ip) >>>
+        # Aviso en el log si no se detecta IP
         if not ip:
             self._log("warning", "Sin IP detectada en '{}'.".format(adapter))
-        # <<< TEMPORAL-DEBUG <<<
         # Diferido: el hilo debe arrancar con mainloop() ya en marcha
         self.root.after(50, self._refresh_status)
 
@@ -389,6 +333,7 @@ class IPSwitcherGUI:
 
     def _refresh_status(self) -> None:
         """Consulta en segundo plano el estado del adaptador seleccionado."""
+
         label   = self._adapter_var.get()
         adapter = self._adapter_map.get(label, label)
         if not adapter:
@@ -439,14 +384,14 @@ class IPSwitcherGUI:
 
 
     def _on_adapter_change(self, _event=None) -> None:
-        """Actualiza la IP actual en pantalla al cambiar el adaptador."""
+        """Muestra IP y estado del adaptador elegido y lo anota en el log."""
         label   = self._adapter_var.get()
         adapter = self._adapter_map.get(label, label)
         self._update_current_ip(adapter)
         self._log("info", "Adaptador: {}".format(adapter))
 
     def _on_profile_change(self, _event=None) -> None:
-        """Actualiza los labels de detalle al cambiar el perfil seleccionado."""
+        """Muestra los datos del perfil elegido."""
         key = self._profile_var.get()
         if key and key in self.profiles:
             p = self.profiles[key]
@@ -455,7 +400,7 @@ class IPSwitcherGUI:
             self._lbl_gw.configure(text=p["destino"])
 
     def _apply(self) -> None:
-        """Valida la seleccion y aplica el perfil en un hilo daemon."""
+        """Valida, pide confirmación y aplica el perfil en segundo plano."""
         label       = self._adapter_var.get().strip()
         adapter     = self._adapter_map.get(label, label)
         profile_key = self._profile_var.get().strip()
@@ -484,12 +429,7 @@ class IPSwitcherGUI:
     def _apply_thread(
         self, adapter: str, profile_key: str, profile: dict
     ) -> None:
-        """
-        Hilo que aplica el perfil y actualiza el log al terminar.
-
-        Refresca la IP mostrada en cabecera con un pequeno retardo para dar
-        tiempo al SO a asignar la nueva direccion.
-        """
+        """Aplica el perfil en segundo plano y refresca la IP."""
         self._log("info", t("log_applying", profile_key, adapter))
         try:
             apply_profile(adapter, profile)
@@ -502,7 +442,7 @@ class IPSwitcherGUI:
         self.root.after(800, self._update_current_ip, adapter)
 
     def _dhcp_selected(self) -> None:
-        """Pasa el adaptador actualmente seleccionado a DHCP."""
+        """Pide confirmación y activa DHCP en el adaptador seleccionado."""
         label   = self._adapter_var.get().strip()
         adapter = self._adapter_map.get(label, label)
         if not adapter:
@@ -521,7 +461,7 @@ class IPSwitcherGUI:
         ).start()
 
     def _dhcp_all(self) -> None:
-        """Pasa TODOS los adaptadores detectados a DHCP."""
+        """Pide confirmación y activa DHCP en todos los adaptadores."""
         if not self.adapters:
             self._log("warning", t("no_adapters"))
             return
@@ -538,11 +478,7 @@ class IPSwitcherGUI:
         ).start()
 
     def _dhcp_thread(self, adapters: list[str]) -> None:
-        """
-        Hilo que aplica DHCP sobre la lista de adaptadores recibida.
-
-        Actualiza el log por cada adaptador y refresca la IP actual al final.
-        """
+        """Activa DHCP en cada adaptador; un fallo no detiene el resto."""
         for adapter in adapters:
             self._log("info", "DHCP \u2192 {}".format(adapter))
             try:
@@ -563,20 +499,16 @@ class IPSwitcherGUI:
 
     def _log(self, tag: str, message: str) -> None:
         """
-        Aniade un mensaje al log con el color del tag indicado.
+        Añade una línea al log. Puede llamarse desde cualquier hilo.
 
-        El log solo avanza automaticamente si el usuario ya estaba al final;
-        si ha subido a revisar mensajes antiguos, se respeta su posicion.
-
-        Puede llamarse desde hilos secundarios: Tkinter no es seguro entre
-        hilos, por lo que la escritura se delega al hilo principal.
+        Solo desplaza la vista si el usuario ya estaba al final.
 
         Parameters
         ----------
         tag : str
-            Color de la linea: ``'ok'``, ``'err'``, ``'info'``, ``'warning'``.
+            ``'ok'``, ``'err'``, ``'info'`` o ``'warning'``.
         message : str
-            Texto a insertar en el log.
+            Texto a mostrar.
         """
         if threading.current_thread() is not threading.main_thread():
             self.root.after(0, self._log, tag, message)

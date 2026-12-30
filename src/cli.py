@@ -1,35 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-cli.py — Interfaz de linea de comandos de IPSwitcher
-=====================================================
-Define el parser de argumentos y las funciones de ejecucion en modo CLI
-(sin interfaz grafica).
+cli.py — Línea de comandos
+===========================
+Define los argumentos de IPSwitcher y las acciones sin interfaz gráfica.
 
-Argumentos soportados
----------------------
-``--list``
-    Lista los adaptadores de red disponibles y termina.
-``--adapter NOMBRE``
-    Nombre exacto del adaptador a configurar.
-``--profile CLAVE``
-    Clave del perfil: ``"Linea X / Maquina Y / Equipo Z"``.
-``--gui``
-    Abre la interfaz grafica (comportamiento por defecto).
-``--lang {es,en}``
-    Fuerza el idioma de la interfaz.
-``--verbose``
-    Activa mensajes de depuracion (nivel DEBUG).
-``--version``
-    Muestra la version y termina.
+Ejemplos::
 
-Ejemplo de uso
---------------
-::
-
-    ipswitcher --list
-    ipswitcher --adapter eth0 --profile "Linea 7 / Bobinadora / PLC Perini"
-    ipswitcher --lang en --gui
+    python3 main.py --list
+    sudo python3 main.py --adapter eth0 --profile "Linea 7 / Bobinadora / PLC Perini"
 """
 
 import argparse
@@ -44,14 +23,7 @@ logger = logging.getLogger(APP_NAME)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """
-    Construye y devuelve el parser de argumentos de linea de comandos.
-
-    Returns
-    -------
-    argparse.ArgumentParser
-        Parser configurado con todos los argumentos de IPSwitcher.
-    """
+    """Devuelve el parser de argumentos de IPSwitcher."""
     parser = argparse.ArgumentParser(
         prog=APP_NAME,
         description=(
@@ -108,15 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def cli_list(adapters: list[str]) -> None:
-    """
-    Imprime por consola la lista de adaptadores de red disponibles.
-
-    Parameters
-    ----------
-    adapters : list[str]
-        Lista de nombres de adaptadores devuelta por
-        :func:`~src.network.get_network_adapters`.
-    """
+    """Imprime numerados los adaptadores, o un aviso si no hay ninguno."""
     print(t("list_header"))
     if not adapters:
         print("  " + t("no_adapters"))
@@ -131,21 +95,22 @@ def cli_apply(
     profiles: dict[str, dict],
 ) -> None:
     """
-    Aplica un perfil de IP desde la linea de comandos.
-
-    Valida que el adaptador exista en el sistema y que la clave del perfil
-    este definida en el JSON antes de llamar a :func:`~src.network.apply_profile`.
-    Sale con codigo 1 si alguna validacion falla.
+    Aplica un perfil a un adaptador.
 
     Parameters
     ----------
     adapter : str
-        Nombre exacto del adaptador de red.
+        Nombre exacto del adaptador.
     profile_key : str
-        Clave del perfil en formato ``"Linea X / Maquina Y / Equipo Z"``.
+        Clave ``"Linea / Maquina / Equipo"``.
     profiles : dict[str, dict]
-        Diccionario plano de perfiles generado por
-        :func:`~src.profiles.get_flat_profiles`.
+        Perfiles devueltos por :func:`~src.profiles.get_flat_profiles`.
+
+    Raises
+    ------
+    SystemExit
+        Con código 1 si el adaptador o el perfil no existen, o si falla la
+        aplicación.
     """
     available = get_network_adapters()
     if adapter not in available:
