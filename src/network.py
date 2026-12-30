@@ -16,18 +16,20 @@ Linux  : iproute2 (``ip``), udevadm, dhclient o dhcpcd.
 Windows: netsh, ipconfig, PowerShell/WMI.
 """
 
+import json
 import logging
 import os
 import platform
 import shutil
 import subprocess
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from .constants import (
     APP_NAME, APPLY_TIMEOUT_S, DHCP_RENEW_TIMEOUT_S, DHCP_TIMEOUT_S,
-    _POPEN_FLAGS,
+    STATUS_TIMEOUT_S, _POPEN_FLAGS,
 )
 from .i18n import t
 
@@ -299,6 +301,93 @@ def get_current_ip(adapter: str) -> str:
 
     return ip
 
+# ===========================================================================
+# Estado del adaptador y red conectada
+# ===========================================================================
+
+@dataclass(frozen=True)
+class AdapterStatus:
+    """Estado de un adaptador.
+
+    ``enabled`` es ``None`` si no se pudo consultar. ``network`` puede quedar
+    vacio aunque haya conexion (p. ej. Linux sin NetworkManager).
+    """
+    enabled: Optional[bool] = None
+    connected: bool = False
+    network: str = ""
+
+
+def get_adapter_status(adapter: str) -> AdapterStatus:
+    """
+    Indica si el adaptador esta activado y a que red esta conectado.
+
+    Es una consulta lenta en Windows: llamar desde un hilo secundario.
+    Nunca lanza excepciones; ante un fallo devuelve ``AdapterStatus()``.
+    """
+    try:
+        if _OS == "Linux":
+            return _status_linux(adapter)
+        if _OS == "Windows":
+            return _status_windows(adapter)
+    except Exception as exc:
+        logger.debug("get_adapter_status(%s) fallo: %s", adapter, exc)
+    return AdapterStatus()
+
+
+def _query(cmd: list[str]) -> str:
+    """Ejecuta una consulta y devuelve su salida UTF-8; falla si no es 0."""
+    return subprocess.run(
+        cmd, capture_output=True, encoding="utf-8", errors="replace",
+        timeout=STATUS_TIMEOUT_S, check=True, **_POPEN_FLAGS,
+    ).stdout.strip()
+
+
+def _status_linux(adapter: str) -> AdapterStatus:
+    base = Path("/sys/class/net") / adapter
+
+    # Bit 0 de flags = IFF_UP (activado administrativamente)
+    if not int((base / "flags").read_text(), 16) & 0x1:
+        return AdapterStatus(enabled=False)
+
+    try:
+        connected = (base / "carrier").read_text().strip() == "1"
+    except OSError:
+        connected = False
+
+    network = ""
+    if connected and shutil.which("nmcli"):
+        try:
+            network = _query([
+                "nmcli", "-e", "no", "-g", "GENERAL.CONNECTION",
+                "device", "show", adapter,
+            ])
+        except subprocess.SubprocessError:
+            pass   # sin nombre, pero el estado sigue siendo valido
+
+    return AdapterStatus(True, connected, "" if network == "--" else network)
+
+
+def _status_windows(adapter: str) -> AdapterStatus:
+    # Se comparan valores numericos (1 = Up), independientes del idioma.
+    # -eq evita que "[ ]" del nombre se interprete como wildcard.
+    script = (
+        "$ErrorActionPreference = 'Stop';"
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;"
+        "$nic = Get-NetAdapter | Where-Object { $_.Name -eq '__NAME__' };"
+        "if (-not $nic) { exit 2 };"
+        "$net = Get-NetConnectionProfile -InterfaceIndex $nic.ifIndex"
+        " -ErrorAction SilentlyContinue | Select-Object -First 1;"
+        "@{ admin = [int]$nic.InterfaceAdminStatus;"
+        " oper = [int]$nic.InterfaceOperationalStatus;"
+        " network = [string]$net.Name } | ConvertTo-Json -Compress"
+    ).replace("__NAME__", adapter.replace("'", "''"))
+
+    data = json.loads(_query(["powershell", "-NoProfile", "-Command", script]))
+
+    if data["admin"] != 1:
+        return AdapterStatus(enabled=False)
+    connected = data["oper"] == 1
+    return AdapterStatus(True, connected, data["network"] if connected else "")
 
 # ===========================================================================
 # Aplicacion de configuracion IP

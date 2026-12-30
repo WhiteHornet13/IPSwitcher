@@ -53,6 +53,11 @@ _STRINGS: dict[str, dict[str, str]] = {
         "confirm_dhcp_one" : "Pasar {} a DHCP automatico?",
         "confirm_dhcp_all" : "Pasar TODOS los adaptadores a DHCP automatico?",
         "error_timeout"    : "ALARMA TIMEOUT en '{}': {}",
+        "st_enabled"       : "Activado",
+        "st_disabled"      : "Desactivado",
+        "st_unknown"       : "Desconocido",
+        "st_no_network"    : "Sin red",
+        "st_connected"     : "Conectado",
     },
     "en": {
         "title"            : "IP Switcher - IP Changer",
@@ -84,6 +89,11 @@ _STRINGS: dict[str, dict[str, str]] = {
         "confirm_dhcp_one" : "Set {} to automatic DHCP?",
         "confirm_dhcp_all" : "Set ALL adapters to automatic DHCP?",
         "error_timeout"    : "TIMEOUT ALARM on '{}': {}",
+        "st_enabled"       : "Enabled",
+        "st_disabled"      : "Disabled",
+        "st_unknown"       : "Unknown",
+        "st_no_network"    : "No network",
+        "st_connected"     : "Connected",
     },
 }
 

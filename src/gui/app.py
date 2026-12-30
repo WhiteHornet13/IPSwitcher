@@ -43,6 +43,8 @@ from ..network import (
     get_network_adapters,
     set_dhcp,
     OperationTimeout,
+    AdapterStatus,
+    get_adapter_status,
 )
 from ..privileges import check_privileges
 from .styles import COLORS, configure_styles
@@ -69,6 +71,9 @@ class IPSwitcherGUI:
         # Mapa etiqueta_display -> nombre_real_del_SO
         # (el display puede incluir descripcion de hardware)
         self._adapter_map: dict[str, str] = {}
+
+        # Numero de la ultima consulta de estado; descarta respuestas antiguas
+        self._status_seq = 0
 
         configure_styles(root)
         self._setup_window()
@@ -149,6 +154,17 @@ class IPSwitcherGUI:
             font=("DejaVu Sans Mono", 9, "bold"),
         )
         self._lbl_current_ip.pack(side="left", padx=(24, 0))
+
+        # Indicadores: activado/desactivado y red conectada
+        self._lbl_status = tk.Label(
+            header, bg=c["bg"], font=("DejaVu Sans Mono", 9, "bold"),
+        )
+        self._lbl_status.pack(side="left", padx=(14, 0))
+
+        self._lbl_network = tk.Label(
+            header, bg=c["bg"], font=("DejaVu Sans Mono", 9),
+        )
+        self._lbl_network.pack(side="left", padx=(10, 0))
 
         # Separador horizontal
         tk.Frame(self.root, bg=c["accent"], height=1).pack(
@@ -366,6 +382,61 @@ class IPSwitcherGUI:
         if not ip:
             self._log("warning", "Sin IP detectada en '{}'.".format(adapter))
         # <<< TEMPORAL-DEBUG <<<
+        # Diferido: el hilo debe arrancar con mainloop() ya en marcha
+        self.root.after(50, self._refresh_status)
+
+
+
+    def _refresh_status(self) -> None:
+        """Consulta en segundo plano el estado del adaptador seleccionado."""
+        label   = self._adapter_var.get()
+        adapter = self._adapter_map.get(label, label)
+        if not adapter:
+            return
+
+        self._status_seq += 1
+        seq = self._status_seq
+
+        # Limpiar para no mostrar datos del adaptador anterior
+        self._lbl_status.configure(text="\u2026", fg=COLORS["text_dim"])
+        self._lbl_network.configure(text="")
+
+        def worker() -> None:
+            status = get_adapter_status(adapter)
+            self.root.after(0, self._show_status, seq, status)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show_status(self, seq: int, status: AdapterStatus) -> None:
+        """Pinta los indicadores (siempre en el hilo principal)."""
+        if seq != self._status_seq:
+            return   # el usuario ya pidio una consulta mas reciente
+
+        if status.enabled is None:
+            icon, key, color = "?", "st_unknown", "text_dim"
+        elif status.enabled:
+            icon, key, color = "\u2714", "st_enabled", "success"
+        else:
+            icon, key, color = "\u2716", "st_disabled", "error"
+        self._lbl_status.configure(
+            text="{} {}".format(icon, t(key)), fg=COLORS[color]
+        )
+
+        text, color = "", "accent"
+        if status.enabled:
+            if status.connected:
+                text = status.network or t("st_connected")
+            else:
+                text, color = t("st_no_network"), "warning"
+            # La ventana es de ancho fijo: recortar nombres largos
+            if len(text) > 18:
+                text = text[:17] + "\u2026"
+            text = "\u21c6 " + text
+        self._lbl_network.configure(text=text, fg=COLORS[color])
+
+
+
+
 
     def _on_adapter_change(self, _event=None) -> None:
         """Actualiza la IP actual en pantalla al cambiar el adaptador."""
