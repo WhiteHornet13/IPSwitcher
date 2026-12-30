@@ -487,6 +487,7 @@ def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
 
 
 # Funciones privadas
+def _exec(
     cmd: list[str], deadline: Deadline, step: str,
     max_s: Optional[float] = None,
 ) -> subprocess.CompletedProcess:
