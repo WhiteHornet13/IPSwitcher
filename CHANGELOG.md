@@ -1,5 +1,11 @@
 **Changelog — IPSwitcher**  
 
+## [1.5.0] — 2026-12-30
+
+### Añadido
+- Indicador en la cabecera de adaptador activado o desactivado.
+- Nombre de la red a la que está conectado el adaptador seleccionado.
+
 ## [1.4.1] — 2026-12-29
 
 ### Corregido

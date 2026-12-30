@@ -20,7 +20,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 APP_NAME    = "IPSwitcher"
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.5.0"
 APP_REPO    = "https://github.com/WhiteHornet13/IPSwitcher"
 
 # ---------------------------------------------------------------------------
@@ -59,3 +59,4 @@ _POPEN_FLAGS: dict = (
 APPLY_TIMEOUT_S = 5       # aplicar IP estatica
 DHCP_TIMEOUT_S = 5        # activar DHCP
 DHCP_RENEW_TIMEOUT_S = 5  # tope de "ipconfig /renew" dentro del anterior
+STATUS_TIMEOUT_S = 8      # consultar estado y red (PowerShell arranca despacio)
