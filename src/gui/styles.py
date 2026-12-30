@@ -1,38 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-styles.py — Estilos ttk de IPSwitcher
-======================================
-Define la paleta de colores y configura todos los estilos de widgets ttk
-usados en la interfaz grafica.
-
-La paleta sigue un tema oscuro con acento en cian electrico (#00d4ff) y
-violeta (#7c3aed) sobre fondo azul noche (#1a1d2e).
-
-Uso tipico
-----------
-::
-
-    import tkinter as tk
-    from src.gui.styles import COLORS, configure_styles
-
-    root = tk.Tk()
-    configure_styles(root)
-    # A partir de aqui los estilos "App.*", "Panel.*", "Apply.*" estan listos
+styles.py — Colores y estilos de la interfaz
+=============================================
+Tema oscuro: define la paleta ``COLORS`` y los estilos ttk.
 """
 
 import tkinter as tk
 from tkinter import ttk
 
-# ---------------------------------------------------------------------------
-# Paleta de colores
-# ---------------------------------------------------------------------------
+# Paleta de colores, compartida con app.py
 
 COLORS: dict[str, str] = {
     "bg"       : "#1a1d2e",   # fondo principal (azul noche)
     "panel"    : "#252840",   # fondo de paneles y comboboxes
-    "accent"   : "#00d4ff",   # cian electrico (boton primario, titulos)
-    "accent2"  : "#7c3aed",   # violeta (hover, DHCP, seleccion)
+    "accent"   : "#00d4ff",   # cian: botón principal, títulos y datos
+    "accent2"  : "#7c3aed",   # violeta: botones DHCP, selección y hover
     "text"     : "#e2e8f0",   # texto principal
     "text_dim" : "#64748b",   # texto secundario / etiquetas
     "success"  : "#22c55e",   # verde: operacion correcta
@@ -44,25 +27,19 @@ COLORS: dict[str, str] = {
 
 def configure_styles(root: tk.Tk) -> None:
     """
-    Configura todos los estilos ttk y opciones globales de Tkinter.
+    Configura los estilos ttk y las opciones globales de ``root``.
 
-    Debe llamarse una sola vez tras crear la ventana raiz y antes de
-    construir cualquier widget.
-
-    Parameters
-    ----------
-    root : tk.Tk
-        Ventana raiz de la aplicacion.
+    Debe llamarse antes de crear los widgets.
     """
     style = ttk.Style(root)
     style.theme_use("clam")
     c = COLORS
 
-    # ── Marcos ──────────────────────────────────────────────────────────
+    # Marcos
     style.configure("App.TFrame",   background=c["bg"])
     style.configure("Panel.TFrame", background=c["panel"])
 
-    # ── Etiquetas ────────────────────────────────────────────────────────
+    # Etiquetas
     style.configure(
         "App.TLabel",
         background=c["bg"],
@@ -88,7 +65,7 @@ def configure_styles(root: tk.Tk) -> None:
         font=("DejaVu Sans Mono", 10, "bold"),
     )
 
-    # ── ComboBox ─────────────────────────────────────────────────────────
+    # Desplegables
     style.configure(
         "App.TCombobox",
         fieldbackground=c["panel"],
@@ -108,14 +85,15 @@ def configure_styles(root: tk.Tk) -> None:
         background=[("readonly", c["accent"]),      ("active", c["accent2"])],
     )
 
-    # Lista interna del ComboBox (Listbox subyacente de Tk)
+    # La lista desplegable es un Listbox de Tk y no usa estilos ttk
     root.option_add("*TCombobox*Listbox.background",       c["panel"])
     root.option_add("*TCombobox*Listbox.foreground",       c["text"])
     root.option_add("*TCombobox*Listbox.selectBackground", c["accent2"])
     root.option_add("*TCombobox*Listbox.selectForeground", c["text"])
+    # Fuente como tupla: como texto se veían mal las tildes en Ubuntu 24.04
     root.option_add("*TCombobox*Listbox.font", ("DejaVu Sans", 10))
 
-    # ── Boton principal (Aplicar) ────────────────────────────────────────
+    # Botón aplicar
     style.configure(
         "Apply.TButton",
         background=c["accent"],
@@ -130,7 +108,7 @@ def configure_styles(root: tk.Tk) -> None:
         foreground=[("active", c["text"]),    ("pressed", c["text"])],
     )
 
-        # ── Barra de desplazamiento del LOG ──────────────────────────────────
+    # Barra de desplazamiento del log
     style.configure(
         "Log.Vertical.TScrollbar",
         background=c["border"],

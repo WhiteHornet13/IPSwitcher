@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-privileges.py — Gestion de privilegios de IPSwitcher
-=====================================================
-Comprueba si la aplicacion se ejecuta con privilegios de administrador y,
-si no, intenta relanzarse elevada usando el mecanismo nativo de cada SO:
-
-- Linux  : ``pkexec`` (PolicyKit, compatible con GUI) o ``sudo -E``.
-- Windows: ``ShellExecuteW`` con verbo ``'runas'`` (dialogo UAC estandar).
-
-La funcion ``_relaunch_as_admin()`` nunca retorna si el relaunch tiene exito
-(reemplaza el proceso actual via ``os.execvp`` en Linux o termina con
-``sys.exit(0)`` en Windows). Si el usuario cancela o falla, la aplicacion
-continua sin privilegios y mostrara una advertencia en la cabecera de la GUI.
+privileges.py — Privilegios de administrador
+=============================================
+Comprueba si la aplicación tiene privilegios elevados y permite relanzarla
+con ellos: ``pkexec`` o ``sudo`` en Linux y el diálogo UAC en Windows.
 """
 
 import logging
@@ -32,13 +24,9 @@ _OS = platform.system()
 
 def check_privileges() -> bool:
     """
-    Comprueba si la aplicacion se esta ejecutando con privilegios elevados.
+    Indica si el proceso es Administrador (Windows) o root (Linux).
 
-    Returns
-    -------
-    bool
-        ``True`` si tiene privilegios de root (Linux) o Administrador (Windows).
-        ``False`` en caso contrario o si no se puede determinar.
+    En Windows devuelve ``False`` si no se puede comprobar.
     """
     if _OS == "Windows":
         try:
@@ -47,38 +35,19 @@ def check_privileges() -> bool:
         except Exception:
             return False
     else:
-        # Linux / macOS: root tiene UID 0
         return os.geteuid() == 0
 
 
 def relaunch_as_admin() -> None:
     """
-    Relanza el proceso actual con privilegios de administrador/root.
+    Relanza la aplicación con privilegios elevados.
 
-    Linux
-    -----
-    Intenta ``pkexec --keep-cwd`` primero (entorno de escritorio PolicyKit).
-    Si no esta disponible usa ``sudo -E`` para preservar las variables de
-    entorno del usuario (DISPLAY, XAUTHORITY).
+    En Linux el proceso actual se sustituye por ``pkexec`` (o por ``sudo``
+    si ``pkexec`` no está disponible). Si se cancela la autenticación, la
+    aplicación se cierra.
 
-    Distingue correctamente entre binario compilado con PyInstaller y script
-    Python normal para no duplicar la ruta del ejecutable como argumento:
-
-    - **Frozen** (PyInstaller): ``target = [ruta_ejecutable]``
-    - **Script**              : ``target = [python, ruta_script]``
-
-    Windows
-    -------
-    Usa ``ShellExecuteW`` con el verbo ``'runas'`` para mostrar el dialogo
-    UAC estandar. Si el usuario acepta, lanza una nueva instancia elevada y
-    termina el proceso actual con ``sys.exit(0)``.
-
-    Notes
-    -----
-    Esta funcion usa ``os.execvp`` en Linux, que *reemplaza* el proceso actual.
-    Por tanto nunca retorna si el relaunch tiene exito.
-    Si el usuario cancela o el relaunch falla, la funcion retorna normalmente
-    y la aplicacion continua sin privilegios.
+    En Windows, si se acepta el diálogo UAC, termina el proceso actual; si
+    se cancela, la función retorna y la aplicación sigue sin privilegios.
     """
     logger.debug("sys.executable : %s", sys.executable)
     logger.debug("sys.argv       : %s", sys.argv)
@@ -90,12 +59,10 @@ def relaunch_as_admin() -> None:
         _relaunch_windows()
 
 
-# ---------------------------------------------------------------------------
-# Implementaciones privadas por SO
-# ---------------------------------------------------------------------------
 
 def _relaunch_linux() -> None:
-    """Elevacion de privilegios en Linux usando pkexec o sudo."""
+    """Sustituye el proceso actual por una copia elevada."""
+    # Con PyInstaller, sys.executable ya es la aplicación; no se repite la ruta
     if getattr(sys, "frozen", False):
         target = [str(Path(sys.executable).resolve())]
     else:
@@ -106,6 +73,7 @@ def _relaunch_linux() -> None:
     pkexec = shutil.which("pkexec")
     if pkexec:
         try:
+            # pkexec limpia el entorno: se pasan las variables gráficas con env
             os.environ.setdefault("DISPLAY", ":0")
             os.execvp(pkexec, [
                 pkexec, "--keep-cwd", "env",
@@ -129,7 +97,7 @@ def _relaunch_linux() -> None:
 
 
 def _relaunch_windows() -> None:
-    """Elevacion de privilegios en Windows usando el dialogo UAC."""
+    """Lanza una instancia elevada mediante UAC y cierra la actual."""
     import ctypes
 
     exe    = sys.executable if not getattr(sys, "frozen", False) else sys.argv[0]
@@ -139,7 +107,7 @@ def _relaunch_windows() -> None:
         None, "runas", exe, params, None, 1
     )
     if ret > 32:
-        # Nueva instancia elevada lanzada correctamente; terminar esta
+        # ShellExecuteW devuelve un valor mayor que 32 si tiene éxito
         sys.exit(0)
     else:
         logger.warning(

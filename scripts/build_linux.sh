@@ -1,29 +1,22 @@
 #!/usr/bin/env bash
 # =============================================================================
-# build_linux.sh — Compilacion para Linux (portable + paquete .deb)
-# =============================================================================
+# build_linux.sh — Compila IPSwitcher para Linux con PyInstaller
 #
-# Genera dos artefactos a partir del paquete Python modular en src/:
+# Genera en dist/linux/:
+#   IPSwitcher                      ejecutable portable
+#   ipswitcher_<VERSION>_amd64.deb  paquete instalable
 #
-#   dist/linux/IPSwitcher                          <- ejecutable portable
-#   dist/linux/ipswitcher_<VERSION>_amd64.deb      <- paquete instalable
+# Uso (desde la raíz del repositorio):
+#   ./scripts/build_linux.sh
 #
-# La aplicacion se compila usando PyInstaller con el punto de entrada
-# src/__main__.py y el paquete completo src/ incluido.
-#
-# Uso:
-#   chmod +x build_linux.sh
-#   ./build_linux.sh
-#
-# Requisitos:
-#   Python 3.10+, pip, dpkg-dev (pre-instalado en Ubuntu/Debian)
+# Requisitos: Python 3.10+ con pip y tkinter, binutils y dpkg-dev.
+# Atención: borra las carpetas build/ y dist/linux/.
 # =============================================================================
 
 set -euo pipefail
 
-# ---------------------------------------------------------------------------
-# Variables de configuracion
-# ---------------------------------------------------------------------------
+# Configuración
+
 APP_NAME="IPSwitcher"
 APP_VERSION="1.5.0"
 APP_LOWER="ipswitcher"
@@ -39,9 +32,8 @@ ASSETS_DIR="${REPO_ROOT}/assets"
 DIST_DIR="${REPO_ROOT}/dist/linux"
 BUILD_DIR="${REPO_ROOT}/build"
 
-# ---------------------------------------------------------------------------
-# Salida con colores
-# ---------------------------------------------------------------------------
+# Mensajes
+
 RED='\033[0;31m'; GREEN='\033[0;32m'; CYAN='\033[0;36m'
 YELLOW='\033[1;33m'; RESET='\033[0m'; BOLD='\033[1m'
 
@@ -50,9 +42,8 @@ success() { echo -e "${GREEN}[OK]${RESET}    $*"; }
 warn()    { echo -e "${YELLOW}[WARN]${RESET}  $*"; }
 error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 
-# ---------------------------------------------------------------------------
 # Comprobaciones previas
-# ---------------------------------------------------------------------------
+
 info "=== ${APP_NAME} v${APP_VERSION} — Build Linux ==="
 
 [[ -f "${ENTRY_POINT}" ]] || error "Punto de entrada no encontrado: ${ENTRY_POINT}"
@@ -69,34 +60,26 @@ PY_MINOR=$(echo "${PY_VERSION}" | cut -d. -f2)
 
 info "Python: ${PY_VERSION}"
 
-# ---------------------------------------------------------------------------
-# Instalacion de dependencias Python
-# ---------------------------------------------------------------------------
+# Dependencias
+
 info "Instalando PyInstaller..."
 ${PYTHON} -m pip install --upgrade pip --quiet --break-system-packages
 ${PYTHON} -m pip install pyinstaller --quiet --break-system-packages
 success "PyInstaller listo."
 
-# ---------------------------------------------------------------------------
-# Preparar directorios
-# ---------------------------------------------------------------------------
+# Limpieza
+
 rm -rf "${DIST_DIR}" "${BUILD_DIR}"
 mkdir -p "${DIST_DIR}"
 
-# ---------------------------------------------------------------------------
-# Construir el flag --add-data para assets (opcional)
-# ---------------------------------------------------------------------------
+# assets/ es opcional
+
 ADD_ASSETS=""
 if [[ -d "${ASSETS_DIR}" ]]; then
     ADD_ASSETS="--add-data ${ASSETS_DIR}:assets"
 fi
 
-# ---------------------------------------------------------------------------
-# 1. Ejecutable portable con PyInstaller
-#
-#    --add-data src:src  incluye el paquete completo dentro del bundle,
-#    lo que permite que los imports relativos funcionen en tiempo de ejecucion.
-# ---------------------------------------------------------------------------
+# 1. Ejecutable portable
 info "Compilando ejecutable portable..."
 
 ${PYTHON} -m PyInstaller \
@@ -117,9 +100,8 @@ EXE_PATH="${DIST_DIR}/${APP_NAME}"
 chmod +x "${EXE_PATH}"
 success "Portable: ${EXE_PATH}"
 
-# ---------------------------------------------------------------------------
 # 2. Paquete .deb
-# ---------------------------------------------------------------------------
+
 info "Creando paquete .deb..."
 
 DEB_STAGE="${BUILD_DIR}/deb_stage"
@@ -208,9 +190,8 @@ dpkg-deb --build --root-owner-group "${DEB_ROOT}" "${DEB_FILE}"
 [[ -f "${DEB_FILE}" ]] || error "dpkg-deb no genero el archivo esperado."
 success "Paquete .deb: ${DEB_FILE}"
 
-# ---------------------------------------------------------------------------
 # Resumen
-# ---------------------------------------------------------------------------
+
 echo ""
 echo -e "${BOLD}=== Artefactos generados ===${RESET}"
 echo -e "  ${GREEN}▶${RESET} Portable : ${EXE_PATH}"

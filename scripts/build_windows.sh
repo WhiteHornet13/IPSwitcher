@@ -1,21 +1,15 @@
 #!/usr/bin/env bash
 # =============================================================================
-# build_windows.sh — Compilacion cruzada .exe para Windows 10/11 desde Linux
-# =============================================================================
+# build_windows.sh — Genera IPSwitcher.exe desde Linux con Wine
 #
-# Usa un entorno Python de Windows ejecutado con Wine para producir un .exe
-# portable con PyInstaller desde un host Ubuntu/Debian.
+# Descarga un Python embebido para Windows y compila con PyInstaller en
+# dist/windows/. La compilación de referencia es la de GitHub Actions.
 #
-# Para produccion se recomienda usar el workflow de GitHub Actions con un
-# runner windows-latest (mas rapido y sin dependencia de Wine).
+# Uso (desde la raíz del repositorio):
+#   ./scripts/build_windows.sh
 #
-# Uso:
-#   chmod +x build_windows.sh
-#   ./build_windows.sh
-#
-# Requisitos:
-#   wine64 (sudo apt install wine64)
-#   Python 3.10 embed para Windows (descargado automaticamente)
+# Requisitos: wine, curl, unzip y conexión a Internet.
+# Atención: borra dist/windows/ y build/wine_python/.
 # =============================================================================
 
 set -euo pipefail
@@ -54,7 +48,7 @@ info "Wine: ${WINE}"
 rm -rf "${DIST_DIR}" "${WINE_PY_DIR}"
 mkdir -p "${DIST_DIR}" "${WINE_PY_DIR}"
 
-# Descargar Python embebido para Windows
+# Python embebido (se reutiliza si ya está descargado)
 PY_ZIP="${BUILD_DIR}/python-win.zip"
 if [[ ! -f "${PY_ZIP}" ]]; then
     info "Descargando Python embebido para Windows..."
@@ -65,7 +59,7 @@ fi
 info "Extrayendo Python para Windows..."
 unzip -q -o "${PY_ZIP}" -d "${WINE_PY_DIR}"
 
-# Habilitar pip en la distribucion embebida
+# El Python embebido trae "import site" desactivado; pip lo necesita
 PTH_FILE=$(find "${WINE_PY_DIR}" -name "python3*._pth" 2>/dev/null | head -1)
 if [[ -n "${PTH_FILE}" ]]; then
     sed -i 's/#import site/import site/' "${PTH_FILE}"
@@ -84,7 +78,7 @@ info "Instalando PyInstaller en el entorno Wine..."
 WINEPREFIX="${BUILD_DIR}/wineprefix" ${WINE} \
     "${WINE_PY_DIR}/python.exe" -m pip install pyinstaller --quiet 2>/dev/null
 
-# Flag --add-data para assets (opcional)
+# assets/ es opcional. En Windows, --add-data separa con ";"
 ADD_ASSETS=""
 if [[ -d "${ASSETS_DIR}" ]]; then
     ADD_ASSETS="--add-data ${ASSETS_DIR};assets"

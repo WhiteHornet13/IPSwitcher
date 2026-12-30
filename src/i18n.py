@@ -1,25 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-i18n.py — Internacionalizacion de IPSwitcher
+i18n.py — Internacionalización de IPSwitcher
 =============================================
-Proporciona todas las cadenas de texto de la interfaz en español e ingles,
-deteccion automatica del idioma del sistema operativo y una funcion de
-traduccion ``t()`` utilizada en toda la aplicacion.
+Textos en español e inglés y función de traducción ``t()``.
 
-Uso tipico
-----------
-    from src.i18n import t, set_language
+Al importar el módulo se activa el idioma del sistema operativo. La opción
+``--lang`` de la línea de comandos permite cambiarlo.
 
-    set_language("es")           # forzar idioma
-    print(t("btn_apply"))        # "Aplicar"
-    print(t("error_load", "/x")) # "No se pudo cargar el archivo de perfiles: /x"
+Para añadir un texto, definir la misma clave en ``"es"`` y en ``"en"``.
 """
 
 import locale
 
 # ---------------------------------------------------------------------------
-# Diccionario de traducciones
+# Traducciones: {idioma: {clave: texto}}
+# Los "{}" se rellenan, en orden, con los argumentos de t().
 # ---------------------------------------------------------------------------
 
 _STRINGS: dict[str, dict[str, str]] = {
@@ -97,24 +93,15 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
 }
 
-# ---------------------------------------------------------------------------
-# Estado del idioma activo (modifiable mediante set_language)
-# ---------------------------------------------------------------------------
+# Idioma activo. Se modifica solo mediante set_language().---------------------------------------------------------------------------
 
 _active_lang: str = "en"
 
 
 def detect_language() -> str:
     """
-    Detecta el idioma del sistema operativo.
-
-    Comprueba el locale por defecto del SO. Devuelve ``'es'`` si el codigo
-    de idioma comienza por ``es``, y ``'en'`` en cualquier otro caso.
-
-    Returns
-    -------
-    str
-        ``'es'`` o ``'en'``.
+    Devuelve ``'es'`` si el idioma del sistema es español; en cualquier otro
+    caso, o si no se puede detectar, devuelve ``'en'``.
     """
     try:
         lang, _ = locale.getdefaultlocale()
@@ -126,15 +113,7 @@ def detect_language() -> str:
 
 
 def set_language(lang: str) -> None:
-    """
-    Establece el idioma activo de la interfaz.
-
-    Parameters
-    ----------
-    lang : str
-        Codigo de idioma: ``'es'`` o ``'en'``.
-        Si el valor no esta en el diccionario se usa ``'en'`` como fallback.
-    """
+    """Activa el idioma ``lang``; si no está soportado, activa ``'en'``."""
     global _active_lang
     _active_lang = lang if lang in _STRINGS else "en"
 
@@ -146,28 +125,16 @@ def get_language() -> str:
 
 def t(key: str, *args: object) -> str:
     """
-    Traduce una clave al idioma activo.
+    Devuelve el texto de ``key`` en el idioma activo.
 
-    Parameters
-    ----------
-    key  : str
-        Clave del diccionario de traducciones.
-    args : object
-        Argumentos opcionales pasados a ``str.format()``.
+    Los argumentos ``args`` rellenan los ``{}`` del texto. Si la clave no
+    existe se devuelve la propia clave, para detectar textos sin definir.
 
-    Returns
-    -------
-    str
-        Cadena traducida. Si la clave no existe devuelve la propia clave
-        para facilitar la deteccion de cadenas sin traducir.
-
-    Examples
+    Ejemplos
     --------
     >>> set_language("es")
     >>> t("btn_apply")
     'Aplicar'
-    >>> t("error_load", "/ruta/ips.json")
-    'No se pudo cargar el archivo de perfiles: /ruta/ips.json'
     """
     text = _STRINGS.get(_active_lang, _STRINGS["en"]).get(key, key)
     if args:
@@ -175,8 +142,6 @@ def t(key: str, *args: object) -> str:
     return text
 
 
-# ---------------------------------------------------------------------------
-# Inicializar con el idioma del sistema al importar el modulo
-# ---------------------------------------------------------------------------
+# Idioma inicial según el sistema operativo
 
 set_language(detect_language())
