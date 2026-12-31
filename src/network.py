@@ -23,7 +23,7 @@ from typing import Optional
 
 from .constants import (
     APP_NAME, APPLY_TIMEOUT_S, DHCP_RENEW_TIMEOUT_S, DHCP_TIMEOUT_S,
-    STATUS_TIMEOUT_S, _POPEN_FLAGS,
+    LIST_TIMEOUT_S, QUERY_TIMEOUT_S, STATUS_TIMEOUT_S, _POPEN_FLAGS,
 )
 from .i18n import t
 
@@ -81,7 +81,7 @@ def get_network_adapters() -> list[str]:
         try:
             result = subprocess.run(
                 ["netsh", "interface", "show", "interface"],
-                capture_output=True, text=True, timeout=10, **_POPEN_FLAGS,
+                capture_output=True, text=True, timeout=LIST_TIMEOUT_S, **_POPEN_FLAGS,
             )
             lines = [l for l in result.stdout.splitlines() if l.strip()]
             for line in lines[2:]:   # salta cabecera y separador de guiones
@@ -113,7 +113,7 @@ def get_adapter_hardware(adapter: str, _cache: Optional[dict] = None) -> str:
             result = subprocess.run(
                 ["udevadm", "info", "--query=property",
                  "--path=/sys/class/net/{}".format(adapter)],
-                capture_output=True, text=True, timeout=5, **_POPEN_FLAGS,
+                capture_output=True, text=True, timeout=QUERY_TIMEOUT_S, **_POPEN_FLAGS,
             )
             for line in result.stdout.splitlines():
                 if line.startswith("ID_MODEL_FROM_DATABASE="):
@@ -143,7 +143,7 @@ def get_adapter_hardware(adapter: str, _cache: Optional[dict] = None) -> str:
             ).format(name=adapter.replace("'", "''"))
             result = subprocess.run(
                 ["powershell", "-NoProfile", "-Command", script],
-                capture_output=True, text=True, timeout=5, **_POPEN_FLAGS,
+                capture_output=True, text=True, timeout=QUERY_TIMEOUT_S, **_POPEN_FLAGS,
             )
             lines = result.stdout.strip().splitlines()
             if lines:
@@ -178,7 +178,7 @@ def get_all_adapter_hardware() -> dict[str, str]:
             )
             proc = subprocess.run(
                 ["powershell", "-NoProfile", "-Command", script],
-                capture_output=True, text=True, timeout=10, **_POPEN_FLAGS,
+                capture_output=True, text=True, timeout=LIST_TIMEOUT_S, **_POPEN_FLAGS,
             )
             raw = proc.stdout.strip()
             if raw:
@@ -232,7 +232,7 @@ def get_current_ip(adapter: str) -> str:
             ).format(name=adapter.replace("'", "''"))
             result = subprocess.run(
                 ["powershell", "-NoProfile", "-Command", script],
-                capture_output=True, text=True, timeout=5, **_POPEN_FLAGS,
+                capture_output=True, text=True, timeout=QUERY_TIMEOUT_S, **_POPEN_FLAGS,
             )
             lines = [l.strip() for l in result.stdout.splitlines() if l.strip()]
             if lines:
