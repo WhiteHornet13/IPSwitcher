@@ -1,5 +1,14 @@
 **Changelog — IPSwitcher**  
 
+## [1.5.1] — 2026-12-31
+
+### Corregido
+- Linux: la consulta de la IP actual ya tiene tiempo límite.
+- La versión compilada encuentra `ips.json` y `assets/`, también con el `.deb`.
+
+### Cambiado
+- Tiempos y versión definidos únicamente en `constants.py`.
+
 ## [1.5.0] — 2026-12-30
 
 ### Añadido

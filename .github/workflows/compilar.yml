@@ -25,7 +25,6 @@ concurrency:
 
 env:
   APP_NAME:    "IPSwitcher"
-  APP_VERSION: "1.5.0"
   PYTHON_VER:  "3.12"
 
 # Linux
@@ -38,6 +37,13 @@ jobs:
     steps:
       - name: Checkout repositorio
         uses: actions/checkout@v4
+
+      
+      - name: Leer la versión
+        run: |
+          VERSION=$(sed -n 's/^APP_VERSION *= *"\([^"]*\)".*/\1/p' src/constants.py)
+          [ -n "$VERSION" ] || { echo "APP_VERSION no encontrada"; exit 1; }
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Configurar Python ${{ env.PYTHON_VER }}
         uses: actions/setup-python@v5
@@ -144,8 +150,6 @@ jobs:
 
           dpkg-deb --build --root-owner-group \
             "${PKG_DIR}" "dist/linux/${PKG_NAME}_${APP_VERSION}_${ARCH}.deb"
-        env:
-          APP_VERSION: ${{ env.APP_VERSION }}
 
       - name: Subir artefactos Linux
         uses: actions/upload-artifact@v4

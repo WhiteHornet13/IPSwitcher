@@ -14,7 +14,10 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from ..constants import APP_NAME, APP_VERSION, _BASE_DIR
+from ..constants import (
+    APP_NAME, APP_VERSION, REFRESH_AFTER_APPLY_MS, REFRESH_AFTER_DHCP_MS,
+    STATUS_DELAY_MS, ASSETS_DIR,
+)
 from ..i18n import t
 from ..network import (
     apply_profile,
@@ -44,7 +47,7 @@ class IPSwitcherGUI:
         # Texto del desplegable -> nombre real del adaptador
         self._adapter_map: dict[str, str] = {}
 
-        # Numero de la ultima consulta de estado; descarta respuestas antiguas
+        # Numero de la última consulta de estado; descarta respuestas antiguas
         self._status_seq = 0
 
         configure_styles(root)
@@ -52,9 +55,7 @@ class IPSwitcherGUI:
         self._build_ui()
         self._refresh_adapters()
 
-    # =========================================================================
-    # Configuracion de la ventana
-    # =========================================================================
+    # Configuración de la ventana
 
     def _setup_window(self) -> None:
         """Configura título, tamaño, posición centrada e icono."""
@@ -69,10 +70,10 @@ class IPSwitcherGUI:
         y    = (sy - h) // 2
         self.root.geometry("{}x{}+{}+{}".format(w, h, x, y))
 
-        # Icono de la aplicacion (.ico en Windows, .png en Linux)
+        # Icono de la aplicación (.ico en Windows, .png en Linux)
         try:
-            ico = _BASE_DIR / "assets" / "ipswitcher.ico"
-            png = _BASE_DIR / "assets" / "ipswitcher.png"
+            ico = ASSETS_DIR / "ipswitcher.ico"
+            png = ASSETS_DIR / "ipswitcher.png"
             if ico.exists():
                 self.root.iconbitmap(str(ico))
             elif png.exists():
@@ -81,9 +82,8 @@ class IPSwitcherGUI:
         except Exception:
             pass
 
-    # =========================================================================
-    # Construccion de la UI
-    # =========================================================================
+
+    # Construcción de la UI
 
     def _build_ui(self) -> None:
         """Crea y coloca los widgets."""
@@ -290,9 +290,9 @@ class IPSwitcherGUI:
         lbl.pack(anchor="w")
         return lbl
 
-    # =========================================================================
-    # Callbacks y logica
-    # =========================================================================
+    
+    # Callbacks y lógica
+    
 
     def _refresh_adapters(self) -> None:
         """Recarga los adaptadores y selecciona el primero."""
@@ -327,7 +327,7 @@ class IPSwitcherGUI:
         if not ip:
             self._log("warning", "Sin IP detectada en '{}'.".format(adapter))
         # Diferido: el hilo debe arrancar con mainloop() ya en marcha
-        self.root.after(50, self._refresh_status)
+        self.root.after(STATUS_DELAY_MS, self._refresh_status)
 
 
 
@@ -439,7 +439,7 @@ class IPSwitcherGUI:
         except Exception as exc:
             self._log("err", t("error_apply", exc))
         # Refrescar siempre: tras un fallo el adaptador puede haber cambiado
-        self.root.after(800, self._update_current_ip, adapter)
+        self.root.after(REFRESH_AFTER_APPLY_MS, self._update_current_ip, adapter)
 
     def _dhcp_selected(self) -> None:
         """Pide confirmación y activa DHCP en el adaptador seleccionado."""
@@ -491,11 +491,10 @@ class IPSwitcherGUI:
 
         label   = self._adapter_var.get()
         current = self._adapter_map.get(label, label)
-        self.root.after(1500, self._update_current_ip, current)
+        self.root.after(REFRESH_AFTER_DHCP_MS, self._update_current_ip, current)
 
-    # =========================================================================
+    
     # Utilidades de la GUI
-    # =========================================================================
 
     def _log(self, tag: str, message: str) -> None:
         """

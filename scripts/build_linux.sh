@@ -18,7 +18,6 @@ set -euo pipefail
 # Configuración
 
 APP_NAME="IPSwitcher"
-APP_VERSION="1.5.0"
 APP_LOWER="ipswitcher"
 ARCH="amd64"
 MAINTAINER="IPSwitcher Project <ipswitcher@example.com>"
@@ -43,6 +42,9 @@ warn()    { echo -e "${YELLOW}[WARN]${RESET}  $*"; }
 error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
 
 # Comprobaciones previas
+
+APP_VERSION=$(sed -n 's/^APP_VERSION *= *"\([^"]*\)".*/\1/p' "${SRC_DIR}/constants.py")
+[[ -n "${APP_VERSION}" ]] || error "APP_VERSION no encontrada en constants.py"
 
 info "=== ${APP_NAME} v${APP_VERSION} — Build Linux ==="
 

@@ -104,28 +104,13 @@ sudo ./IPSwitcher_v1.0.0_linux_amd64
 sudo ./IPSwitcher_v1.0.0_linux_amd64 --list
 ```
 
-> **Nota:** El archivo `ips.json` debe estar en el mismo directorio que el ejecutable cuando se usa el portable.
+> **Nota:** para usar tus propios perfiles, coloca `ips.json` junto al ejecutable.
 
 ### Windows 10/11 — portable
 
 1. Descargar `IPSwitcher_v1.0.0_windows.exe` desde la página de [Releases](https://github.com/WhiteHornet13/IPSwitcher/releases).
 2. Colocar `ips.json` en la misma carpeta que el `.exe`.
 3. Clic derecho → **Ejecutar como administrador**.
-
-### Windows XP — instalador
-
-1. Descargar `IPSwitcherXP_1.0.0_Setup.exe` desde [Releases](https://github.com/WhiteHornet13/IPSwitcher/releases).
-2. Doble clic para abrir el asistente de instalación.
-3. Seguir los pasos del asistente (se requiere cuenta de Administrador).
-4. El instalador creará accesos directos en el Escritorio y en el Menú Inicio.
-
-Para desinstalar: Panel de control → Agregar o quitar programas → IPSwitcherXP.
-
-### Windows XP — portable
-
-1. Descargar `IPSwitcherXP_v1.0.0_WindowsXP_portable.zip`.
-2. Extraer en cualquier carpeta.
-3. Clic derecho en `IPSwitcherXP.exe` → **Ejecutar como administrador**.
 
 ---
 
@@ -232,8 +217,10 @@ Campos de cada equipo:
 | `Mascara`    | Máscara de subred                  | `"255.255.255.0"` |
 | `IP-Destino` | Puerta de enlace predeterminada    | `"192.168.1.254"` |
 
-> El archivo `ips.json` debe estar en el mismo directorio que el ejecutable o script.  
-> Si usas el paquete `.deb`, el archivo se instala en `/usr/share/ipswitcher/ips.json`.
+> La aplicación usa el primer `ips.json` que encuentre en este orden:
+> 1. La carpeta del ejecutable (o la raíz del proyecto).
+> 2. `/usr/share/ipswitcher/` (solo con el paquete `.deb`).
+> 3. La copia incluida en el ejecutable al compilar.
 
 ---
 
@@ -277,32 +264,6 @@ sudo apt-get install wine64
 #   dist/windows/IPSwitcher.exe
 ```
 
-### Compilar para Windows XP
-
-La compilación XP usa Python 2.7 y cx_Freeze. Se recomienda hacerlo en un runner de Windows via GitHub Actions. Para hacerlo manualmente en Windows:
-
-```bat
-rem Instalar Python 2.7.18 desde https://www.python.org/downloads/release/python-2718/
-rem Instalar cx_Freeze
-pip install cx_Freeze==5.1.1
-
-rem Compilar el ejecutable portable
-python setup_xp.py build
-
-rem Compilar el instalador (requiere NSIS instalado)
-rem Descargar NSIS desde https://nsis.sourceforge.io/
-makensis installer_xp.nsi
-
-rem Artefactos:
-rem   dist\windowsXP\IPSwitcherXP\           ← carpeta portable
-rem   dist\windowsXP\IPSwitcherXP_1.0.0_Setup.exe ← instalador
-```
-
-Para generar los scripts de configuración XP desde Linux:
-```bash
-./scripts/build_windows_xp.sh
-# Genera setup_xp.py e installer_xp.nsi
-```
 
 ### GitHub Actions (CI/CD)
 

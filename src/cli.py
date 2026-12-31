@@ -15,7 +15,7 @@ import argparse
 import logging
 import sys
 
-from .constants import APP_NAME, APP_VERSION
+from .constants import APP_NAME, APP_REPO, APP_VERSION
 from .i18n import t
 from .network import apply_profile, get_network_adapters
 
@@ -28,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog=APP_NAME,
         description=(
             "Cambia la IP de adaptadores de red a partir de perfiles JSON.\n"
-            "Repositorio: https://github.com/WhiteHornet13/IPSwitcher"
+            "Repositorio: {}".format(APP_REPO)
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
