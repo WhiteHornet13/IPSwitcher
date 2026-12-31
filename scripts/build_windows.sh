@@ -15,7 +15,6 @@
 set -euo pipefail
 
 APP_NAME="IPSwitcher"
-APP_VERSION="1.5.0"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${REPO_ROOT}/src"
@@ -33,6 +32,9 @@ RED='\033[0;31m'; GREEN='\033[0;32m'; CYAN='\033[0;36m'; RESET='\033[0m'; BOLD='
 info()    { echo -e "${CYAN}[INFO]${RESET}  $*"; }
 success() { echo -e "${GREEN}[OK]${RESET}    $*"; }
 error()   { echo -e "${RED}[ERROR]${RESET} $*"; exit 1; }
+
+APP_VERSION=$(sed -n 's/^APP_VERSION *= *"\([^"]*\)".*/\1/p' "${SRC_DIR}/constants.py")
+[[ -n "${APP_VERSION}" ]] || error "APP_VERSION no encontrada en constants.py"
 
 info "=== ${APP_NAME} v${APP_VERSION} — Build Windows (Wine) ==="
 

@@ -14,8 +14,8 @@ from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Metadatos de la aplicación
-# APP_VERSION sigue SemVer. Al cambiarla, actualizar también los scripts de
-# compilación, .github/workflows/compilar.yml y CHANGELOG.md.
+# APP_VERSION sigue SemVer y solo se define aquí: los scripts de compilación
+# y el workflow la leen de esta línea. Al cambiarla, actualizar CHANGELOG.md.
 # ---------------------------------------------------------------------------
 
 APP_NAME    = "IPSwitcher"
