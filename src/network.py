@@ -199,13 +199,19 @@ def get_all_adapter_hardware() -> dict[str, str]:
 
 
 def get_current_ip(adapter: str) -> str:
-    """Devuelve la primera IPv4 del adaptador, o ``""`` si no se obtiene."""
+    """
+    Devuelve la primera IPv4 del adaptador, o ``""`` si no se obtiene.
+
+    La consulta tiene tiempo límite porque la GUI la ejecuta en el hilo
+    principal. Si se agota, se trata como cualquier otro fallo.
+    """
     ip = ""
     try:
         if _OS == "Linux":
             result = subprocess.run(
                 ["ip", "-o", "-4", "addr", "show", "dev", adapter],
-                capture_output=True, text=True, **_POPEN_FLAGS,
+                capture_output=True, text=True,
+                timeout=STATUS_TIMEOUT_S, **_POPEN_FLAGS,
             )
             for line in result.stdout.splitlines():
                 parts = line.split()
