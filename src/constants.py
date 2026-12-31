@@ -22,18 +22,40 @@ APP_NAME    = "IPSwitcher"
 APP_VERSION = "1.5.0"
 APP_REPO    = "https://github.com/WhiteHornet13/IPSwitcher"
 
-# ---------------------------------------------------------------------------
-# Ruta base, donde se buscan ips.json y assets/
-#   - Compilado con PyInstaller (frozen): carpeta del ejecutable.
-#   - Ejecutado desde código fuente: raíz del proyecto.
+# Rutas de ips.json y assets/
+#   _BASE_DIR   : carpeta del ejecutable, o raíz del proyecto.
+#   _BUNDLE_DIR : archivos incluidos dentro del ejecutable de PyInstaller.
+#                 Desde código fuente coincide con _BASE_DIR.
+# Los archivos externos tienen prioridad, para poder editarlos sin recompilar.
 # ---------------------------------------------------------------------------
 
 if getattr(sys, "frozen", False):
-    _BASE_DIR: Path = Path(sys.executable).parent
+    _BASE_DIR: Path = Path(sys.executable).resolve().parent
+    _BUNDLE_DIR: Path = Path(getattr(sys, "_MEIPASS", _BASE_DIR))
 else:
     _BASE_DIR = Path(__file__).resolve().parent.parent
+    _BUNDLE_DIR = _BASE_DIR
 
-PROFILES_FILE: Path = _BASE_DIR / "ips.json"
+
+def _find_profiles_file() -> Path:
+    """Devuelve la ruta de ips.json según el orden de prioridad."""
+    candidates = [_BASE_DIR / "ips.json"]
+    # El paquete .deb instala el ejecutable en /usr/bin y los datos aparte
+    if _BASE_DIR == Path("/usr/bin"):
+        candidates.append(Path("/usr/share/ipswitcher/ips.json"))
+
+    for path in candidates:
+        if path.is_file():
+            return path
+    return _BUNDLE_DIR / "ips.json"
+
+
+PROFILES_FILE: Path = _find_profiles_file()
+ASSETS_DIR: Path = (
+    _BASE_DIR / "assets"
+    if (_BASE_DIR / "assets").is_dir()
+    else _BUNDLE_DIR / "assets"
+)
 
 # ---------------------------------------------------------------------------
 # Argumentos extra para subprocess.run()

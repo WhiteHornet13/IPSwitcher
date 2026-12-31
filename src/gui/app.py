@@ -16,7 +16,7 @@ from tkinter import messagebox, ttk
 
 from ..constants import (
     APP_NAME, APP_VERSION, REFRESH_AFTER_APPLY_MS, REFRESH_AFTER_DHCP_MS,
-    STATUS_DELAY_MS, _BASE_DIR,
+    STATUS_DELAY_MS, ASSETS_DIR,
 )
 from ..i18n import t
 from ..network import (
@@ -72,8 +72,8 @@ class IPSwitcherGUI:
 
         # Icono de la aplicación (.ico en Windows, .png en Linux)
         try:
-            ico = _BASE_DIR / "assets" / "ipswitcher.ico"
-            png = _BASE_DIR / "assets" / "ipswitcher.png"
+            ico = ASSETS_DIR / "ipswitcher.ico"
+            png = ASSETS_DIR / "ipswitcher.png"
             if ico.exists():
                 self.root.iconbitmap(str(ico))
             elif png.exists():
