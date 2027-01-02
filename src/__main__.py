@@ -17,13 +17,14 @@ import argparse
 import logging
 import sys
 import tkinter as tk
+from tkinter import messagebox
 
 from .cli import build_parser, cli_apply, cli_list
 from .constants import APP_NAME
 from .i18n import set_language, t
 from .network import get_network_adapters
 from .privileges import check_privileges, relaunch_as_admin
-from .profiles import get_flat_profiles, load_profiles
+from .profiles import ProfilesError, get_flat_profiles, load_profiles
 
 
 def _setup_logging(verbose: bool = False) -> None:
@@ -35,6 +36,16 @@ def _setup_logging(verbose: bool = False) -> None:
         datefmt="%H:%M:%S",
     )
 
+
+def _show_error(message: str) -> None:
+    """Muestra el error en un diálogo; no hace nada si no hay entorno gráfico."""
+    try:
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror(APP_NAME, message)
+        root.destroy()
+    except tk.TclError:
+        pass
 
 def main() -> None:
     """Punto de entrada de la aplicación."""
@@ -49,8 +60,15 @@ def main() -> None:
     _setup_logging(verbose=args.verbose)
     logger = logging.getLogger(APP_NAME)
 
-    raw_data = load_profiles()
-    profiles = get_flat_profiles(raw_data)
+    load_warnings: list[str] = []
+    try:
+        profiles = get_flat_profiles(load_profiles(), load_warnings)
+    except ProfilesError as exc:
+        logger.error(exc)
+        # El diálogo solo tiene sentido si se iba a abrir la ventana
+        if not (args.list or (args.adapter and args.profile)):
+            _show_error(str(exc))
+        sys.exit(1)
 
     if args.list:
         cli_list(get_network_adapters())
@@ -72,7 +90,7 @@ def main() -> None:
     # La GUI se importa solo cuando se va a usar
     from .gui import IPSwitcherGUI  # noqa: PLC0415
 
-    IPSwitcherGUI(root, profiles)
+    IPSwitcherGUI(root, profiles, load_warnings)
     root.mainloop()
 
 

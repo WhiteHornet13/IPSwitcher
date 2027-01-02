@@ -19,7 +19,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 APP_NAME    = "IPSwitcher"
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.6.0"
 APP_REPO    = "https://github.com/WhiteHornet13/IPSwitcher"
 
 # Rutas de ips.json y assets/

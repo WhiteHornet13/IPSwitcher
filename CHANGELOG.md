@@ -1,5 +1,19 @@
 **Changelog — IPSwitcher**  
 
+## [1.6.0] — 2027-01-02
+
+### Añadido
+- Validación de nombres, IP y máscaras al cargar los perfiles.
+- Los avisos de los perfiles se muestran en el LOG de la ventana.
+
+### Corregido
+- Un `ips.json` que no esté en UTF-8 muestra un error en lugar de un fallo.
+
+### Cambiado
+- Los perfiles duplicados muestran un error e impiden arrancar.
+- Campos de `ips.json` como constantes y perfil tipado.
+- La carga de perfiles ya no depende de la interfaz gráfica.
+
 ## [1.5.2] — 2026-12-31
 
 ### Corregido
@@ -9,7 +23,6 @@
 ### Cambiado
 - Detección del idioma sin la API obsoleta `locale.getdefaultlocale()`.
 - Idiomas definidos en un solo sitio.
-- Eliminados una función y un texto sin uso.
 
 ### Añadido
 - Prueba automática de las traducciones.
