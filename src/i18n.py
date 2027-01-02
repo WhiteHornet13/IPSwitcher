@@ -15,10 +15,12 @@ import locale
 import os
 import platform
 
-# ---------------------------------------------------------------------------
 # Traducciones: {idioma: {clave: texto}}
 # Los "{}" se rellenan, en orden, con los argumentos de t().
-# ---------------------------------------------------------------------------
+
+# Idioma usado si el del sistema o el solicitado no está soportado
+DEFAULT_LANG = "en"
+
 
 _STRINGS: dict[str, dict[str, str]] = {
     "es": {
@@ -73,7 +75,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "cli_adapter"      : "Nombre exacto del adaptador a configurar.",
         "cli_profile"      : 'Clave del perfil: "Linea X / Maquina Y / Equipo Z".',
         "cli_gui"          : "Abre la interfaz gráfica (comportamiento por defecto).",
-        "cli_lang"         : "Idioma de la interfaz (es / en). Por defecto se detecta del SO.",
+        "cli_lang"         : "Idioma de la interfaz ({}). Por defecto se detecta del SO.",
         "cli_verbose"      : "Activa mensajes de depuración (nivel DEBUG).",
     },
     "en": {
@@ -128,14 +130,17 @@ _STRINGS: dict[str, dict[str, str]] = {
         "cli_adapter"      : "Exact name of the adapter to configure.",
         "cli_profile"      : 'Profile key: "Linea X / Maquina Y / Equipo Z".',
         "cli_gui"          : "Open the graphical interface (default behaviour).",
-        "cli_lang"         : "Interface language (es / en). Detected from the OS by default.",
+        "cli_lang"         : "Interface language ({}). Detected from the OS by default.",
         "cli_verbose"      : "Enable debug messages (DEBUG level).",
     },
 }
 
+# Se deriva de _STRINGS: un idioma nuevo solo necesita sus textos
+SUPPORTED_LANGS: tuple[str, ...] = tuple(_STRINGS)
+
 # Idioma activo. Se modifica solo mediante set_language()
 
-_active_lang: str = "es"
+_active_lang: str = DEFAULT_LANG
 
 
 def _system_locale() -> str:
@@ -156,21 +161,21 @@ def _system_locale() -> str:
 
 def detect_language() -> str:
     """
-    Devuelve ``'es'`` si el idioma del sistema es español; en cualquier otro
-    caso, o si no se puede detectar, devuelve ``'en'``.
+    Devuelve el idioma del sistema si está soportado; si no lo está o no se
+    puede detectar, devuelve ``DEFAULT_LANG``.
     """
     try:
-        if _system_locale().lower().startswith("es"):
-            return "es"
+        # "es_ES.UTF-8" -> "es"
+        lang = _system_locale()[:2].lower()
     except Exception:
-        pass
-    return "en"
+        return DEFAULT_LANG
+    return lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
 
 
 def set_language(lang: str) -> None:
-    """Activa el idioma ``lang``; si no está soportado, activa ``'en'``."""
+    """Activa el idioma ``lang``; si no está soportado, ``DEFAULT_LANG``."""
     global _active_lang
-    _active_lang = lang if lang in _STRINGS else "en"
+    _active_lang = lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
 
 
 def get_language() -> str:
@@ -191,7 +196,7 @@ def t(key: str, *args: object) -> str:
     >>> t("btn_apply")
     'Aplicar'
     """
-    text = _STRINGS.get(_active_lang, _STRINGS["en"]).get(key, key)
+    text = _STRINGS[_active_lang].get(key, key)
     if args:
         text = text.format(*args)
     return text

@@ -16,7 +16,7 @@ import logging
 import sys
 
 from .constants import APP_NAME, APP_REPO, APP_VERSION
-from .i18n import t
+from .i18n import SUPPORTED_LANGS, t
 from .network import apply_profile, get_network_adapters
 
 logger = logging.getLogger(APP_NAME)
@@ -59,8 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--lang",
-        choices=["es", "en"],
-        help=t("cli_lang"),
+        choices=SUPPORTED_LANGS,
+        help=t("cli_lang", " / ".join(SUPPORTED_LANGS)),
     )
     parser.add_argument(
         "--verbose",
