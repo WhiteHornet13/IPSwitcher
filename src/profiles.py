@@ -40,7 +40,7 @@ def load_profiles(path: Path = PROFILES_FILE) -> dict:
     """
     Lee el archivo JSON de perfiles.
 
-    Si no existe, no se puede leer o no es JSON válido, registra el error,
+    Si no existe, no se puede leer, no está en UTF-8 o no es JSON válido,, registra el error,
     intenta mostrarlo en un diálogo y termina la aplicación.
 
     Parameters
@@ -67,7 +67,7 @@ def load_profiles(path: Path = PROFILES_FILE) -> dict:
     try:
         with open(path, "r", encoding="utf-8") as fh:
             data = json.load(fh)
-    except (json.JSONDecodeError, IOError) as exc:
+    except (OSError, ValueError) as exc:
         msg = t("error_load", exc)
         logger.error(msg)
         _show_error(msg)
