@@ -12,6 +12,8 @@ Para añadir un texto, definir la misma clave en ``"es"`` y en ``"en"``.
 """
 
 import locale
+import os
+import platform
 
 # ---------------------------------------------------------------------------
 # Traducciones: {idioma: {clave: texto}}
@@ -136,14 +138,29 @@ _STRINGS: dict[str, dict[str, str]] = {
 _active_lang: str = "es"
 
 
+def _system_locale() -> str:
+    """Devuelve el locale del sistema (p. ej. ``es_ES``), o ``""``."""
+    if platform.system() == "Windows":
+        import ctypes
+        # Idioma en el que Windows muestra su interfaz
+        lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        return locale.windows_locale.get(lang_id, "")
+
+    # Variables POSIX, por orden de prioridad
+    for name in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+        value = os.environ.get(name)
+        if value:
+            return value
+    return ""
+
+
 def detect_language() -> str:
     """
     Devuelve ``'es'`` si el idioma del sistema es español; en cualquier otro
     caso, o si no se puede detectar, devuelve ``'en'``.
     """
     try:
-        lang, _ = locale.getdefaultlocale()
-        if lang and lang.lower().startswith("es"):
+        if _system_locale().lower().startswith("es"):
             return "es"
     except Exception:
         pass
