@@ -4,12 +4,13 @@
 
 ### Añadido
 - Validación de nombres, IP y máscaras al cargar los perfiles.
-- Aviso de perfiles duplicados.
+- Los avisos de los perfiles se muestran en el LOG de la ventana.
 
 ### Corregido
 - Un `ips.json` que no esté en UTF-8 muestra un error en lugar de un fallo.
 
 ### Cambiado
+- Los perfiles duplicados muestran un error e impiden arrancar.
 - Campos de `ips.json` como constantes y perfil tipado.
 - La carga de perfiles ya no depende de la interfaz gráfica.
 
