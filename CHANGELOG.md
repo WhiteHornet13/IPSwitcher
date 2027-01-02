@@ -1,5 +1,19 @@
 **Changelog — IPSwitcher**  
 
+## [1.5.2] — 2026-12-31
+
+### Corregido
+- Textos que no se traducían en la ventana, la CLI y los avisos.
+- Tildes y signos de interrogación en los textos en español.
+
+### Cambiado
+- Detección del idioma sin la API obsoleta `locale.getdefaultlocale()`.
+- Idiomas definidos en un solo sitio.
+- Eliminados una función y un texto sin uso.
+
+### Añadido
+- Prueba automática de las traducciones.
+
 ## [1.5.1] — 2026-12-31
 
 ### Corregido

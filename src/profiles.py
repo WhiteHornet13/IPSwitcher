@@ -72,7 +72,7 @@ def load_profiles(path: Path = PROFILES_FILE) -> dict:
         _show_error(msg)
         sys.exit(1)
 
-    logger.info("Perfiles cargados desde %s", path)
+    logger.info(t("profiles_loaded", path))
     
     return data
 
