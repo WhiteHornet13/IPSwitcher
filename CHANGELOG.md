@@ -9,7 +9,6 @@
 ### Cambiado
 - Detección del idioma sin la API obsoleta `locale.getdefaultlocale()`.
 - Idiomas definidos en un solo sitio.
-- Eliminados una función y un texto sin uso.
 
 ### Añadido
 - Prueba automática de las traducciones.

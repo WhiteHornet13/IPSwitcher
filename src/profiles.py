@@ -22,6 +22,7 @@ Formato del archivo::
 ``IP-Destino`` es la IP del equipo al que nos vamos a conectar
 """
 
+import ipaddress
 import json
 import logging
 import sys
@@ -77,6 +78,28 @@ def load_profiles(path: Path = PROFILES_FILE) -> dict:
     return data
 
 
+
+def _is_ipv4(value: object) -> bool:
+    """Indica si ``value`` es un texto con una dirección IPv4 válida."""
+    if not isinstance(value, str):
+        return False
+    try:
+        ipaddress.IPv4Address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_netmask(value: object) -> bool:
+    """Indica si ``value`` es una máscara IPv4 de unos contiguos, no nula."""
+    if not _is_ipv4(value):
+        return False
+    bits = int(ipaddress.IPv4Address(value))
+    inverted = bits ^ 0xFFFFFFFF
+    # Con unos contiguos, la inversa tiene la forma 000...0111...1
+    return bits != 0 and inverted & (inverted + 1) == 0
+
+
 def get_flat_profiles(data: dict) -> dict[str, dict]:
     """
     Convierte la jerarquía Línea / Máquina / Equipo en un diccionario plano.
@@ -87,6 +110,7 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
         JSON devuelto por :func:`load_profiles`.
 
     Returns
+    Se omiten los equipos sin nombre o con IP o máscara no válidas.
     -------
     dict[str, dict]
         ``{"Linea / Maquina / Equipo": perfil}``, donde cada perfil tiene las
@@ -98,15 +122,31 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
     for linea in data.get("IPs", {}).get("lineas", []):
         for maquina in linea.get("maquinas", []):
             for equipo in maquina.get("equipos", []):
-                key = "{} / {} / {}".format(
-                    linea["nombre"],
-                    maquina["nombre"],
-                    equipo["nombre"],
-                )
+                names = [i.get("nombre") for i in (linea, maquina, equipo)]
+                if not all(isinstance(n, str) and n.strip() for n in names):
+                    where = " / ".join(str(n or "?") for n in names)
+                    logger.warning(t("warn_no_name", where))
+                    continue
+
+                key    = " / ".join(names)
+                ip     = equipo.get("IP-PC", "")
+                mask   = equipo.get("Mascara", "")
+                target = equipo.get("IP-Destino", "")
+
+                if not _is_ipv4(ip):
+                    logger.warning(t("warn_bad_ip", key, ip))
+                    continue
+                if not _is_netmask(mask):
+                    logger.warning(t("warn_bad_mask", key, mask))
+                    continue
+                # Solo informativa: se avisa, pero el perfil sigue siendo útil
+                if target and not _is_ipv4(target):
+                    logger.warning(t("warn_bad_target", key, target))
+
                 flat[key] = {
-                    "ip"     : equipo.get("IP-PC", ""),
-                    "mask"   : equipo.get("Mascara", ""),
-                    "destino": equipo.get("IP-Destino", ""),
+                    "ip"     : ip,
+                    "mask"   : mask,
+                    "destino": target,
                     "gateway": "",   # vacio a proposito: evita rutas erroneas
                 }
 

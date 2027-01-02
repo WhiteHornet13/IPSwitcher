@@ -89,6 +89,10 @@ _STRINGS: dict[str, dict[str, str]] = {
         "err_no_lease"     : "DHCP activado, pero sin concesión todavía: {}",
         "err_exec"         : "No se pudo ejecutar {}: {}",
         "err_check_ip"     : "No se pudo comprobar la IP: {}",
+        "warn_no_name"     : "Perfil omitido, falta un nombre: {}",
+        "warn_bad_ip"      : "Perfil '{}' omitido, IP no válida: '{}'",
+        "warn_bad_mask"    : "Perfil '{}' omitido, máscara no válida: '{}'",
+        "warn_bad_target"  : "Perfil '{}': IP Destino no válida: '{}'",        
     },
     "en": {
         "title"            : "IP Switcher - IP Changer",
@@ -156,6 +160,10 @@ _STRINGS: dict[str, dict[str, str]] = {
         "err_no_lease"     : "DHCP enabled, but no lease yet: {}",
         "err_exec"         : "Could not run {}: {}",
         "err_check_ip"     : "Could not check the IP: {}",
+        "warn_no_name"     : "Profile skipped, missing a name: {}",
+        "warn_bad_ip"      : "Profile '{}' skipped, invalid IP: '{}'",
+        "warn_bad_mask"    : "Profile '{}' skipped, invalid subnet mask: '{}'",
+        "warn_bad_target"  : "Profile '{}': invalid target IP: '{}'",
     },
 }
 
