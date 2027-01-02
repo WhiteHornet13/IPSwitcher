@@ -3,7 +3,7 @@
 ## [1.5.2] — 2026-12-31
 
 ### Corregido
-- Textos que no se traducían en la ventana, la CLI y los avisos.
+- Textos que no se traducían en la ventana, la CLI, los avisos y los errores de red.
 - Tildes y signos de interrogación en los textos en español.
 
 ### Cambiado
