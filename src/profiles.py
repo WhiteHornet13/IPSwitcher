@@ -143,6 +143,9 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
                 if target and not _is_ipv4(target):
                     logger.warning(t("warn_bad_target", key, target))
 
+                if key in flat:
+                    logger.warning(t("warn_duplicate", key))
+
                 flat[key] = {
                     "ip"     : ip,
                     "mask"   : mask,

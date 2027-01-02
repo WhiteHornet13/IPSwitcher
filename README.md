@@ -217,12 +217,13 @@ Campos de cada equipo:
 | `Mascara`    | Máscara de subred                  | `"255.255.255.0"` |
 | `IP-Destino` | Puerta de enlace predeterminada    | `"192.168.1.254"` |
 
-Los equipos sin nombre o con `IP-PC` o `Mascara` no válidas se omiten. Una `IP-Destino` no válida solo genera un aviso.
 
 > La aplicación usa el primer `ips.json` que encuentre en este orden:
 > 1. La carpeta del ejecutable (o la raíz del proyecto).
 > 2. `/usr/share/ipswitcher/` (solo con el paquete `.deb`).
 > 3. La copia incluida en el ejecutable al compilar.
+> 4. Los equipos sin nombre o con `IP-PC` o `Mascara` no válidas se omiten. Una `IP-Destino` no válida solo genera un aviso.
+> 5. Si dos equipos tienen el mismo nombre dentro de la misma línea y máquina, la aplicación muestra un error y no se abre.
 
 ---
 
