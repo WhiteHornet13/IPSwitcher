@@ -13,13 +13,14 @@ Desde el código fuente se ejecuta con ``python3 main.py`` o
 ``python3 -m src``.
 """
 
+import argparse
 import logging
 import sys
 import tkinter as tk
 
 from .cli import build_parser, cli_apply, cli_list
 from .constants import APP_NAME
-from .i18n import set_language
+from .i18n import set_language, t
 from .network import get_network_adapters
 from .privileges import check_privileges, relaunch_as_admin
 from .profiles import get_flat_profiles, load_profiles
@@ -37,12 +38,13 @@ def _setup_logging(verbose: bool = False) -> None:
 
 def main() -> None:
     """Punto de entrada de la aplicación."""
-    parser = build_parser()
-    args   = parser.parse_args()
+    lang_parser = argparse.ArgumentParser(add_help=False)
+    lang_parser.add_argument("--lang")
+    lang = lang_parser.parse_known_args()[0].lang
+    if lang:
+        set_language(lang)
 
-# --lang tiene prioridad sobre el idioma del sistema
-    if args.lang:
-        set_language(args.lang)
+    args = build_parser().parse_args()
 
     _setup_logging(verbose=args.verbose)
     logger = logging.getLogger(APP_NAME)
@@ -56,7 +58,7 @@ def main() -> None:
 
     if args.adapter and args.profile:
         if not check_privileges():
-            logger.error("Se requieren privilegios de administrador.")
+            logger.error(t("error_root"))
             sys.exit(1)
         cli_apply(args.adapter, args.profile, profiles)
         sys.exit(0)

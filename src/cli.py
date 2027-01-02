@@ -16,7 +16,7 @@ import logging
 import sys
 
 from .constants import APP_NAME, APP_REPO, APP_VERSION
-from .i18n import t
+from .i18n import SUPPORTED_LANGS, t
 from .network import apply_profile, get_network_adapters
 
 logger = logging.getLogger(APP_NAME)
@@ -26,13 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     """Devuelve el parser de argumentos de IPSwitcher."""
     parser = argparse.ArgumentParser(
         prog=APP_NAME,
-        description=(
-            "Cambia la IP de adaptadores de red a partir de perfiles JSON.\n"
-            "Repositorio: {}".format(APP_REPO)
-        ),
+        description=t("cli_description", APP_REPO),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "Ejemplos:\n"
+            t("cli_examples") + "\n"
             "  ipswitcher --list\n"
             '  ipswitcher --adapter eth0 --profile "Linea 7 / Bobinadora / PLC Perini"\n'
             "  ipswitcher --gui\n"
@@ -43,32 +40,32 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--list",
         action="store_true",
-        help="Lista los adaptadores de red disponibles y termina.",
+        help=t("cli_list"),
     )
     parser.add_argument(
         "--adapter",
-        metavar="NOMBRE",
-        help="Nombre exacto del adaptador a configurar.",
+        metavar=t("cli_name"),
+        help=t("cli_adapter"),
     )
     parser.add_argument(
         "--profile",
-        metavar="CLAVE",
-        help='Clave del perfil: "Linea X / Maquina Y / Equipo Z".',
+        metavar=t("cli_key"),
+        help=t("cli_profile"),
     )
     parser.add_argument(
         "--gui",
         action="store_true",
-        help="Abre la interfaz grafica (comportamiento por defecto).",
+        help=t("cli_gui"),
     )
     parser.add_argument(
         "--lang",
-        choices=["es", "en"],
-        help="Idioma de la interfaz (es / en). Por defecto se detecta del SO.",
+        choices=SUPPORTED_LANGS,
+        help=t("cli_lang", " / ".join(SUPPORTED_LANGS)),
     )
     parser.add_argument(
         "--verbose",
         action="store_true",
-        help="Activa mensajes de depuracion (nivel DEBUG).",
+        help=t("cli_verbose"),
     )
     parser.add_argument(
         "--version",
@@ -119,7 +116,7 @@ def cli_apply(
 
     if profile_key not in profiles:
         logger.error(t("error_profile", profile_key))
-        logger.info("Perfiles disponibles: %s", list(profiles.keys()))
+        logger.info(t("profiles_list", list(profiles.keys())))
         sys.exit(1)
 
     try:

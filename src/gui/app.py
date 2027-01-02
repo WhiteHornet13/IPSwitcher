@@ -107,7 +107,7 @@ class IPSwitcherGUI:
 
         # Indicador de privilegios
         priv_ok  = check_privileges()
-        priv_txt = "● admin" if priv_ok else "● sin privilegios"
+        priv_txt = "● admin" if priv_ok else "● " + t("no_privileges")
         priv_clr = c["success"] if priv_ok else c["error"]
         tk.Label(
             header,
@@ -120,7 +120,7 @@ class IPSwitcherGUI:
         # Label de IP actual (se actualiza al cambiar adaptador o aplicar perfil)
         self._lbl_current_ip = tk.Label(
             header,
-            text="IP Actual: \u2014",
+            text="{}: \u2014".format(t("current_ip")),
             bg=c["bg"],
             fg=c["accent"],
             font=("DejaVu Sans Mono", 9, "bold"),
@@ -315,17 +315,17 @@ class IPSwitcherGUI:
             self._cb_adapter.current(0)
             self._update_current_ip(raw[0])
 
-        self._log("info", "Adaptadores detectados: {}".format(len(raw)))
+        self._log("info", t("log_adapters", len(raw)))
 
     def _update_current_ip(self, adapter: str) -> None:
         """Muestra la IP del adaptador y actualiza su estado."""
         ip = get_current_ip(adapter)
         self._lbl_current_ip.configure(
-            text="IP Actual: {}".format(ip) if ip else "IP Actual: \u2014"    
+            text="{}: {}".format(t("current_ip"), ip or "\u2014")
         )
         # Aviso en el log si no se detecta IP
         if not ip:
-            self._log("warning", "Sin IP detectada en '{}'.".format(adapter))
+            self._log("warning", t("log_no_ip", adapter))
         # Diferido: el hilo debe arrancar con mainloop() ya en marcha
         self.root.after(STATUS_DELAY_MS, self._refresh_status)
 
@@ -388,7 +388,7 @@ class IPSwitcherGUI:
         label   = self._adapter_var.get()
         adapter = self._adapter_map.get(label, label)
         self._update_current_ip(adapter)
-        self._log("info", "Adaptador: {}".format(adapter))
+        self._log("info", t("log_adapter", adapter))
 
     def _on_profile_change(self, _event=None) -> None:
         """Muestra los datos del perfil elegido."""
@@ -406,10 +406,10 @@ class IPSwitcherGUI:
         profile_key = self._profile_var.get().strip()
 
         if not adapter:
-            self._log("err", t("error_adapter", "(vacio)"))
+            self._log("err", t("error_adapter", t("empty")))
             return
         if not profile_key:
-            self._log("err", t("error_profile", "(vacio)"))
+            self._log("err", t("error_profile", t("empty")))
             return
 
         profile = self.profiles[profile_key]
@@ -446,7 +446,7 @@ class IPSwitcherGUI:
         label   = self._adapter_var.get().strip()
         adapter = self._adapter_map.get(label, label)
         if not adapter:
-            self._log("err", t("error_adapter", "(vacio)"))
+            self._log("err", t("error_adapter", t("empty")))
             return
         if not messagebox.askyesno(
             t("confirm_title"),
@@ -483,7 +483,7 @@ class IPSwitcherGUI:
             self._log("info", "DHCP \u2192 {}".format(adapter))
             try:
                 set_dhcp(adapter)
-                self._log("ok", "DHCP aplicado en {}.".format(adapter))
+                self._log("ok", t("log_dhcp_ok", adapter))
             except OperationTimeout as exc:
                 self._log("err", t("error_timeout", adapter, exc))
             except Exception as exc:  # ningun fallo debe detener el resto

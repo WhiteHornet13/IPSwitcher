@@ -46,9 +46,7 @@ class Deadline:
         self._end = time.monotonic() + seconds
 
     def error(self, step: str) -> OperationTimeout:
-        return OperationTimeout(
-            "limite de tiempo superado en '{}' (maximo total {} s)".format(
-                step, self.seconds))
+        return OperationTimeout(t("err_deadline", step, self.seconds))
 
     def remaining(self, step: str) -> float:
         left = self._end - time.monotonic()
@@ -89,10 +87,10 @@ def get_network_adapters() -> list[str]:
                 if len(parts) >= 4:
                     adapters.append(" ".join(parts[3:]))
         except (subprocess.SubprocessError, FileNotFoundError) as exc:
-            logger.warning("No se pudo listar adaptadores (Windows): %s", exc)
+            logger.warning(t("warn_list", exc))
 
     else:
-        logger.warning("Sistema operativo no soportado: %s", _OS)
+        logger.warning(t("err_os", _OS))
 
     return sorted(adapters)
 
@@ -367,7 +365,7 @@ def apply_profile(adapter: str, profile: dict) -> None:
     elif _OS == "Windows":
         _apply_windows(adapter, ip, mask, gateway, deadline)
     else:
-        raise RuntimeError("Sistema operativo no soportado: {}".format(_OS))
+        raise RuntimeError(t("err_os", _OS))
 
     logger.info(t("log_success"))
 
@@ -396,14 +394,11 @@ def set_dhcp(adapter: str) -> None:
             _exec(["ip", "addr", "flush", "dev", adapter], deadline, "ip flush")
             _run(["dhcpcd", adapter], deadline)
         else:
-            raise RuntimeError(
-                "No se encontro nmcli, dhclient ni dhcpcd. "
-                "Instala NetworkManager: sudo apt install network-manager"
-            )
+            raise RuntimeError(t("err_dhcp_tool"))
     elif _OS == "Windows":
         _set_dhcp_windows(adapter, deadline)
     else:
-        raise RuntimeError("Sistema operativo no soportado: {}".format(_OS))
+        raise RuntimeError(t("err_os", _OS))
 
 
 def _set_dhcp_nmcli(adapter: str, deadline: Deadline) -> None:
@@ -455,11 +450,9 @@ def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
         "$ErrorActionPreference = 'Stop';"
         "$idx = (Get-NetAdapter | Where-Object { $_.Name -eq '__NAME__' })"
         ".ifIndex;"
-        "if (-not $idx) { throw 'Adaptador no encontrado: __NAME__' };"
+        "if (-not $idx) { exit 3 };"
         "if (-not (Get-NetIPInterface -InterfaceIndex $idx"
-        " -AddressFamily IPv4 -ErrorAction SilentlyContinue)) {"
-        " [Console]::Error.WriteLine('Adaptador sin IPv4 activo"
-        " (deshabilitado o protocolo IPv4 desmarcado)'); exit 2 };"
+        " -AddressFamily IPv4 -ErrorAction SilentlyContinue)) { exit 2 };"
         "Set-NetIPInterface -InterfaceIndex $idx -AddressFamily IPv4"
         " -Dhcp Enabled;"
         "Get-NetRoute -InterfaceIndex $idx -AddressFamily IPv4"
@@ -475,8 +468,15 @@ def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
 
     proc = _exec(
         ["powershell", "-NoProfile", "-Command", script],
-        deadline, "configurar DHCP",
+        deadline, t("step_dhcp"),
     )
+
+    # Códigos propios del script: los mensajes se traducen aquí
+    if proc.returncode == 3:
+        raise RuntimeError(t("error_adapter", adapter))
+    if proc.returncode == 2:
+        raise RuntimeError(t("err_no_ipv4"))
+        
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or proc.stdout.strip())
 
@@ -486,9 +486,7 @@ def _set_dhcp_windows(adapter: str, deadline: Deadline) -> None:
         _exec(["ipconfig", "/renew", adapter], deadline,
               "ipconfig /renew", DHCP_RENEW_TIMEOUT_S)
     except OperationTimeout as exc:
-        raise OperationTimeout(
-            "DHCP activado, pero sin concesion todavia: {}".format(exc)
-        ) from None
+        raise OperationTimeout(t("err_no_lease", exc)) from None
 
 
 
@@ -522,8 +520,7 @@ def _exec(
     except subprocess.TimeoutExpired:
         raise deadline.error(step) from None
     except OSError as exc:
-        raise RuntimeError(
-            "No se pudo ejecutar {}: {}".format(cmd[0], exc)) from exc
+        raise RuntimeError(t("err_exec", cmd[0], exc)) from exc
 
 
 def _run(cmd: list[str], deadline: Deadline) -> None:
@@ -540,7 +537,7 @@ def _mask_to_cidr(mask: str) -> int:
 
 def _find_adapter_with_ip(ip: str, deadline: Deadline) -> Optional[str]:
     """Devuelve el adaptador que tiene ``ip``, o ``None``. Solo Linux."""
-    result = _exec(["ip", "-o", "-4", "addr", "show"], deadline, "comprobar IP")
+    result = _exec(["ip", "-o", "-4", "addr", "show"], deadline, t("step_check_ip"))
     for line in result.stdout.splitlines():
         parts = line.split()
         if len(parts) >= 4 and parts[3].split("/")[0] == ip:
@@ -583,13 +580,11 @@ if ($owner) { Write-Output $owner }
 
     proc = _exec(
         ["powershell", "-NoProfile", "-Command", script],
-        deadline, "comprobar IP en uso",
+        deadline, t("step_check_used"),
     )
 
     if proc.returncode != 0:
-        raise RuntimeError(
-            "No se pudo comprobar la IP: {}".format(proc.stderr.strip())
-        )
+        raise RuntimeError(t("err_check_ip", proc.stderr.strip()))
 
     return proc.stdout.strip() or None
 
