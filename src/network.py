@@ -26,6 +26,7 @@ from .constants import (
     LIST_TIMEOUT_S, QUERY_TIMEOUT_S, STATUS_TIMEOUT_S, _POPEN_FLAGS,
 )
 from .i18n import t
+from .profiles import Profile
 
 logger = logging.getLogger(APP_NAME)
 
@@ -338,7 +339,7 @@ def _status_windows(adapter: str) -> AdapterStatus:
 
 # Aplicacion de configuracion IP
 
-def apply_profile(adapter: str, profile: dict) -> None:
+def apply_profile(adapter: str, profile: Profile) -> None:
     """
     Aplica al adaptador la IP estática de ``profile``.
 

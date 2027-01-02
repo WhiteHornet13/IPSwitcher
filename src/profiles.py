@@ -29,6 +29,7 @@ import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
+from typing import TypedDict
 
 from .constants import APP_NAME, PROFILES_FILE
 from .i18n import t
@@ -47,6 +48,14 @@ _F_TARGET   = "IP-Destino"
 
 # Separador de la clave "Línea / Máquina / Equipo" (también se usa en --profile)
 _KEY_SEPARATOR = " / "
+
+class Profile(TypedDict):
+    """Configuración de red de un equipo."""
+
+    ip: str        # IP que se asigna al adaptador
+    mask: str      # máscara de subred
+    destino: str   # IP del equipo al que se conecta (informativa)
+    gateway: str   # puerta de enlace; vacía para no modificar rutas
 
 
 def load_profiles(path: Path = PROFILES_FILE) -> dict:
@@ -113,7 +122,7 @@ def _is_netmask(value: object) -> bool:
     return bits != 0 and inverted & (inverted + 1) == 0
 
 
-def get_flat_profiles(data: dict) -> dict[str, dict]:
+def get_flat_profiles(data: dict) -> dict[str, Profile]:
     """
     Convierte la jerarquía Línea / Máquina / Equipo en un diccionario plano.
 
@@ -125,7 +134,7 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
     Returns
     Se omiten los equipos sin nombre o con IP o máscara no válidas.
     -------
-    dict[str, dict]
+    dict[str, Profile]
         ``{"Linea / Maquina / Equipo": perfil}``, donde cada perfil tiene las
         claves ``ip``, ``mask``, ``destino`` y ``gateway``.
     
@@ -135,7 +144,7 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
         Si dos equipos generan la misma clave.
         
     """
-    flat: dict[str, dict] = {}
+    flat: dict[str, Profile] = {}
 
     seen: set[str] = set()
     duplicates: list[str] = []

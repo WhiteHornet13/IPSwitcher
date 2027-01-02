@@ -18,6 +18,7 @@ import sys
 from .constants import APP_NAME, APP_REPO, APP_VERSION
 from .i18n import SUPPORTED_LANGS, t
 from .network import apply_profile, get_network_adapters
+from .profiles import Profile
 
 logger = logging.getLogger(APP_NAME)
 
@@ -89,7 +90,7 @@ def cli_list(adapters: list[str]) -> None:
 def cli_apply(
     adapter: str,
     profile_key: str,
-    profiles: dict[str, dict],
+    profiles: dict[str, Profile],
 ) -> None:
     """
     Aplica un perfil a un adaptador.
@@ -100,7 +101,7 @@ def cli_apply(
         Nombre exacto del adaptador.
     profile_key : str
         Clave ``"Linea / Maquina / Equipo"``.
-    profiles : dict[str, dict]
+    profiles : dict[str, Profile]
         Perfiles devueltos por :func:`~src.profiles.get_flat_profiles`.
 
     Raises

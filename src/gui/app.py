@@ -30,6 +30,7 @@ from ..network import (
     AdapterStatus,
     get_adapter_status,
 )
+from ..profiles import Profile
 from ..privileges import check_privileges
 from .styles import COLORS, configure_styles
 
@@ -39,7 +40,7 @@ class IPSwitcherGUI:
        Ventana principal de la aplicación IPSwitcher.
     """
 
-    def __init__(self, root: tk.Tk, profiles: dict[str, dict]) -> None:
+    def __init__(self, root: tk.Tk, profiles: dict[str, Profile]) -> None:
         self.root     = root
         self.profiles = profiles
         self.adapters : list[str] = []
@@ -427,7 +428,7 @@ class IPSwitcherGUI:
         ).start()
 
     def _apply_thread(
-        self, adapter: str, profile_key: str, profile: dict
+        self, adapter: str, profile_key: str, profile: Profile
     ) -> None:
         """Aplica el perfil en segundo plano y refresca la IP."""
         self._log("info", t("log_applying", profile_key, adapter))
