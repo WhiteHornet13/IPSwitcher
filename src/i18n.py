@@ -93,7 +93,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "warn_bad_ip"      : "Perfil '{}' omitido, IP no válida: '{}'",
         "warn_bad_mask"    : "Perfil '{}' omitido, máscara no válida: '{}'",
         "warn_bad_target"  : "Perfil '{}': IP Destino no válida: '{}'",
-        "warn_duplicate"   : "Perfil duplicado, se usa el último: {}",       
+        "error_duplicate"  : "Hay perfiles duplicados en ips.json:\n{}\nCorrige los nombres para abrir la aplicación.",      
     },
     "en": {
         "title"            : "IP Switcher - IP Changer",
@@ -165,7 +165,7 @@ _STRINGS: dict[str, dict[str, str]] = {
         "warn_bad_ip"      : "Profile '{}' skipped, invalid IP: '{}'",
         "warn_bad_mask"    : "Profile '{}' skipped, invalid subnet mask: '{}'",
         "warn_bad_target"  : "Profile '{}': invalid target IP: '{}'",
-        "warn_duplicate"   : "Duplicate profile, the last one is used: {}",
+        "error_duplicate"  : "Duplicate profiles in ips.json:\n{}\nFix the names to open the application.",
     },
 }
 

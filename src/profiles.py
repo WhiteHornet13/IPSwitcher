@@ -35,6 +35,19 @@ from .i18n import t
 
 logger = logging.getLogger(APP_NAME)
 
+# Campos de ips.json
+_F_ROOT     = "IPs"
+_F_LINES    = "lineas"
+_F_MACHINES = "maquinas"
+_F_DEVICES  = "equipos"
+_F_NAME     = "nombre"
+_F_IP       = "IP-PC"
+_F_MASK     = "Mascara"
+_F_TARGET   = "IP-Destino"
+
+# Separador de la clave "Línea / Máquina / Equipo" (también se usa en --profile)
+_KEY_SEPARATOR = " / "
+
 
 def load_profiles(path: Path = PROFILES_FILE) -> dict:
     """
@@ -114,24 +127,38 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
     -------
     dict[str, dict]
         ``{"Linea / Maquina / Equipo": perfil}``, donde cada perfil tiene las
-        claves ``ip``, ``mask``, ``destino`` y ``gateway``. Si dos equipos
-        generan la misma clave, se conserva el último.
+        claves ``ip``, ``mask``, ``destino`` y ``gateway``.
+    
+    Raises
+    ------
+    ProfilesError
+        Si dos equipos generan la misma clave.
+        
     """
     flat: dict[str, dict] = {}
 
-    for linea in data.get("IPs", {}).get("lineas", []):
-        for maquina in linea.get("maquinas", []):
-            for equipo in maquina.get("equipos", []):
-                names = [i.get("nombre") for i in (linea, maquina, equipo)]
+    seen: set[str] = set()
+    duplicates: list[str] = []
+
+    for linea in data.get(_F_ROOT, {}).get(_F_LINES, []):
+        for maquina in linea.get(_F_MACHINES, []):
+            for equipo in maquina.get(_F_DEVICES, []):
+                names = [i.get(_F_NAME) for i in (linea, maquina, equipo)]
                 if not all(isinstance(n, str) and n.strip() for n in names):
-                    where = " / ".join(str(n or "?") for n in names)
+                    where = _KEY_SEPARATOR.join(str(n or "?") for n in names)
                     logger.warning(t("warn_no_name", where))
                     continue
 
-                key    = " / ".join(names)
-                ip     = equipo.get("IP-PC", "")
-                mask   = equipo.get("Mascara", "")
-                target = equipo.get("IP-Destino", "")
+                key    = _KEY_SEPARATOR.join(names)
+                # Se comprueba antes de validar IP y máscara: un nombre
+                # repetido es un error aunque uno de los dos esté incompleto
+                if key in seen:
+                    duplicates.append(key)
+                    continue
+                seen.add(key)
+                ip     = equipo.get(_F_IP, "")
+                mask   = equipo.get(_F_MASK, "")
+                target = equipo.get(_F_TARGET, "")
 
                 if not _is_ipv4(ip):
                     logger.warning(t("warn_bad_ip", key, ip))
@@ -143,15 +170,17 @@ def get_flat_profiles(data: dict) -> dict[str, dict]:
                 if target and not _is_ipv4(target):
                     logger.warning(t("warn_bad_target", key, target))
 
-                if key in flat:
-                    logger.warning(t("warn_duplicate", key))
-
                 flat[key] = {
                     "ip"     : ip,
                     "mask"   : mask,
                     "destino": target,
                     "gateway": "",   # vacio a proposito: evita rutas erroneas
                 }
+
+    if duplicates:
+        # dict.fromkeys quita repetidos y conserva el orden
+        names_list = "\n".join(dict.fromkeys(duplicates))
+        raise ProfilesError(t("error_duplicate", names_list))
 
     return flat
 
