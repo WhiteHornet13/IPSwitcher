@@ -25,11 +25,8 @@ Formato del archivo::
 import ipaddress
 import json
 import logging
-import sys
-import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox
-from typing import TypedDict
+from typing import Optional, TypedDict
 
 from .constants import APP_NAME, PROFILES_FILE
 from .i18n import t
@@ -57,13 +54,12 @@ class Profile(TypedDict):
     destino: str   # IP del equipo al que se conecta (informativa)
     gateway: str   # puerta de enlace; vacía para no modificar rutas
 
+class ProfilesError(RuntimeError):
+    """No se pudo cargar el archivo de perfiles."""
 
 def load_profiles(path: Path = PROFILES_FILE) -> dict:
     """
     Lee el archivo JSON de perfiles.
-
-    Si no existe, no se puede leer, no está en UTF-8 o no es JSON válido,, registra el error,
-    intenta mostrarlo en un diálogo y termina la aplicación.
 
     Parameters
     ----------
@@ -77,26 +73,20 @@ def load_profiles(path: Path = PROFILES_FILE) -> dict:
 
     Raises
     ------
-    SystemExit
-        Con código 1 si la carga falla.
+    ProfilesError
+        Si no existe, no se puede leer, no está en UTF-8 o no es JSON válido.
     """
     if not path.exists():
-        msg = t("error_load", str(path))
-        logger.error(msg)
-        _show_error(msg)
-        sys.exit(1)
+        raise ProfilesError(t("error_load", path))
 
     try:
         with open(path, "r", encoding="utf-8") as fh:
             data = json.load(fh)
+    # ValueError abarca JSON no válido y codificación distinta de UTF-8
     except (OSError, ValueError) as exc:
-        msg = t("error_load", exc)
-        logger.error(msg)
-        _show_error(msg)
-        sys.exit(1)
+        raise ProfilesError(t("error_load", exc)) from exc
 
     logger.info(t("profiles_loaded", path))
-    
     return data
 
 
@@ -122,7 +112,9 @@ def _is_netmask(value: object) -> bool:
     return bits != 0 and inverted & (inverted + 1) == 0
 
 
-def get_flat_profiles(data: dict) -> dict[str, Profile]:
+def get_flat_profiles(
+    data: dict, warnings: Optional[list[str]] = None
+) -> dict[str, Profile]:
     """
     Convierte la jerarquía Línea / Máquina / Equipo en un diccionario plano.
 
@@ -130,22 +122,26 @@ def get_flat_profiles(data: dict) -> dict[str, Profile]:
     ----------
     data : dict
         JSON devuelto por :func:`load_profiles`.
+    warnings : list[str], optional
+        Si se indica, recibe los avisos para mostrarlos en la interfaz.
 
     Returns
-    Se omiten los equipos sin nombre o con IP o máscara no válidas.
     -------
     dict[str, Profile]
-        ``{"Linea / Maquina / Equipo": perfil}``, donde cada perfil tiene las
-        claves ``ip``, ``mask``, ``destino`` y ``gateway``.
-    
+        ``{"Linea / Maquina / Equipo": perfil}``. Se omiten los equipos sin
+        nombre o con IP o máscara no válidas.
+
     Raises
     ------
     ProfilesError
         Si dos equipos generan la misma clave.
-        
     """
-    flat: dict[str, Profile] = {}
+    def warn(message: str) -> None:
+        logger.warning(message)
+        if warnings is not None:
+            warnings.append(message)
 
+    flat: dict[str, Profile] = {}
     seen: set[str] = set()
     duplicates: list[str] = []
 
@@ -155,7 +151,7 @@ def get_flat_profiles(data: dict) -> dict[str, Profile]:
                 names = [i.get(_F_NAME) for i in (linea, maquina, equipo)]
                 if not all(isinstance(n, str) and n.strip() for n in names):
                     where = _KEY_SEPARATOR.join(str(n or "?") for n in names)
-                    logger.warning(t("warn_no_name", where))
+                    warn(t("warn_no_name", where))
                     continue
 
                 key    = _KEY_SEPARATOR.join(names)
@@ -170,14 +166,14 @@ def get_flat_profiles(data: dict) -> dict[str, Profile]:
                 target = equipo.get(_F_TARGET, "")
 
                 if not _is_ipv4(ip):
-                    logger.warning(t("warn_bad_ip", key, ip))
+                    warn(t("warn_bad_ip", key, ip))
                     continue
                 if not _is_netmask(mask):
-                    logger.warning(t("warn_bad_mask", key, mask))
+                    warn(t("warn_bad_mask", key, mask))
                     continue
                 # Solo informativa: se avisa, pero el perfil sigue siendo útil
                 if target and not _is_ipv4(target):
-                    logger.warning(t("warn_bad_target", key, target))
+                    warn(t("warn_bad_target", key, target))
 
                 flat[key] = {
                     "ip"     : ip,
@@ -195,13 +191,3 @@ def get_flat_profiles(data: dict) -> dict[str, Profile]:
 
 
 
-def _show_error(message: str) -> None:
-    """Muestra el error en un diálogo; no hace nada si no hay entorno gráfico."""
-    
-    try:
-        root = tk.Tk()
-        root.withdraw()
-        messagebox.showerror(APP_NAME, message)
-        root.destroy()
-    except Exception:
-        pass

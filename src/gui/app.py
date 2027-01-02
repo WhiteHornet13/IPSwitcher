@@ -13,6 +13,7 @@ para no bloquear la ventana. El resto de consultas va en el hilo principal.
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
+from typing import Optional
 
 from ..constants import (
     APP_NAME, APP_VERSION, REFRESH_AFTER_APPLY_MS, REFRESH_AFTER_DHCP_MS,
@@ -40,7 +41,12 @@ class IPSwitcherGUI:
        Ventana principal de la aplicación IPSwitcher.
     """
 
-    def __init__(self, root: tk.Tk, profiles: dict[str, Profile]) -> None:
+    def __init__(
+        self,
+        root: tk.Tk,
+        profiles: dict[str, Profile],
+        load_warnings: Optional[list[str]] = None,
+    ) -> None:
         self.root     = root
         self.profiles = profiles
         self.adapters : list[str] = []
@@ -54,6 +60,12 @@ class IPSwitcherGUI:
         configure_styles(root)
         self._setup_window()
         self._build_ui()
+
+        # Al abrir desde el menú no hay terminal donde leer estos avisos.
+        # Van después de _build_ui(), que es quien crea el LOG.
+        for message in load_warnings or []:
+            self._log("warning", message)
+
         self._refresh_adapters()
 
     # Configuración de la ventana

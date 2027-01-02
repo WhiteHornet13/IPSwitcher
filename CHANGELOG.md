@@ -1,5 +1,18 @@
 **Changelog — IPSwitcher**  
 
+## [1.6.0] — 2027-01-02
+
+### Añadido
+- Validación de nombres, IP y máscaras al cargar los perfiles.
+- Aviso de perfiles duplicados.
+
+### Corregido
+- Un `ips.json` que no esté en UTF-8 muestra un error en lugar de un fallo.
+
+### Cambiado
+- Campos de `ips.json` como constantes y perfil tipado.
+- La carga de perfiles ya no depende de la interfaz gráfica.
+
 ## [1.5.2] — 2026-12-31
 
 ### Corregido
