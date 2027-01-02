@@ -54,6 +54,25 @@ _STRINGS: dict[str, dict[str, str]] = {
         "st_unknown"       : "Desconocido",
         "st_no_network"    : "Sin red",
         "st_connected"     : "Conectado",
+        "no_privileges"    : "sin privilegios",
+        "empty"            : "(vacío)",
+        "log_adapters"     : "Adaptadores detectados: {}",
+        "log_adapter"      : "Adaptador: {}",
+        "log_no_ip"        : "Sin IP detectada en '{}'.",
+        "log_dhcp_ok"      : "DHCP aplicado en {}.",
+        "warn_no_root"     : "No se pudo elevar a root. La aplicación continuará sin privilegios.",
+        "warn_uac"         : "UAC cancelado o error ({}). Continuando sin privilegios.",
+        "profiles_list"    : "Perfiles disponibles: {}",
+        "cli_description"  : "Cambia la IP de adaptadores de red a partir de perfiles JSON.\nRepositorio: {}",
+        "cli_examples"     : "Ejemplos:",
+        "cli_name"         : "NOMBRE",
+        "cli_key"          : "CLAVE",
+        "cli_list"         : "Lista los adaptadores de red disponibles y termina.",
+        "cli_adapter"      : "Nombre exacto del adaptador a configurar.",
+        "cli_profile"      : 'Clave del perfil: "Linea X / Maquina Y / Equipo Z".',
+        "cli_gui"          : "Abre la interfaz gráfica (comportamiento por defecto).",
+        "cli_lang"         : "Idioma de la interfaz (es / en). Por defecto se detecta del SO.",
+        "cli_verbose"      : "Activa mensajes de depuración (nivel DEBUG).",
     },
     "en": {
         "title"            : "IP Switcher - IP Changer",
@@ -90,12 +109,31 @@ _STRINGS: dict[str, dict[str, str]] = {
         "st_unknown"       : "Unknown",
         "st_no_network"    : "No network",
         "st_connected"     : "Connected",
+        "no_privileges"    : "no privileges",
+        "empty"            : "(empty)",
+        "log_adapters"     : "Adapters detected: {}",
+        "log_adapter"      : "Adapter: {}",
+        "log_no_ip"        : "No IP detected on '{}'.",
+        "log_dhcp_ok"      : "DHCP applied on {}.",
+        "warn_no_root"     : "Could not elevate to root. The application will continue without privileges.",
+        "warn_uac"         : "UAC cancelled or failed ({}). Continuing without privileges.",
+        "profiles_list"    : "Available profiles: {}",
+        "cli_description"  : "Changes network adapter IPs using JSON profiles.\nRepository: {}",
+        "cli_examples"     : "Examples:",
+        "cli_name"         : "NAME",
+        "cli_key"          : "KEY",
+        "cli_list"         : "List available network adapters and exit.",
+        "cli_adapter"      : "Exact name of the adapter to configure.",
+        "cli_profile"      : 'Profile key: "Linea X / Maquina Y / Equipo Z".',
+        "cli_gui"          : "Open the graphical interface (default behaviour).",
+        "cli_lang"         : "Interface language (es / en). Detected from the OS by default.",
+        "cli_verbose"      : "Enable debug messages (DEBUG level).",
     },
 }
 
-# Idioma activo. Se modifica solo mediante set_language().---------------------------------------------------------------------------
+# Idioma activo. Se modifica solo mediante set_language()
 
-_active_lang: str = "en"
+_active_lang: str = "es"
 
 
 def detect_language() -> str:

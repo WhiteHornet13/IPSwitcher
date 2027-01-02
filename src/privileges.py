@@ -90,10 +90,7 @@ def _relaunch_linux() -> None:
         except OSError as exc:
             logger.debug("sudo fallo: %s", exc)
 
-    logger.warning(
-        "No se pudo elevar a root. "
-        "La aplicacion continuara sin privilegios."
-    )
+    logger.warning(t("warn_no_root"))
 
 
 def _relaunch_windows() -> None:
@@ -110,6 +107,4 @@ def _relaunch_windows() -> None:
         # ShellExecuteW devuelve un valor mayor que 32 si tiene éxito
         sys.exit(0)
     else:
-        logger.warning(
-            "UAC cancelado o error (%s). Continuando sin privilegios.", ret
-        )
+        logger.warning(t("warn_uac", ret))
